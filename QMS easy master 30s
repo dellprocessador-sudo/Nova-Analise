@@ -1,0 +1,231 @@
+
+instrument {
+    name = "QMS EASY MASTER 30S",
+    short_name = "QMS EASY 30S",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- =========================================
+-- 1. CONFIGURACOES
+-- =========================================
+
+input_group {
+    "PARAMETROS PRINCIPAIS",
+
+    ema_rapida = input {
+        default = 9,
+        type = input.integer,
+        min = 3,
+        max = 30
+    },
+
+    ema_lenta = input {
+        default = 21,
+        type = input.integer,
+        min = 5,
+        max = 60
+    },
+
+    periodo_rompimento = input {
+        default = 10,
+        type = input.integer,
+        min = 3,
+        max = 30
+    },
+
+    periodo_momentum = input {
+        default = 3,
+        type = input.integer,
+        min = 1,
+        max = 10
+    }
+}
+
+input_group {
+    "CORES",
+
+    cor_call = input {
+        default = "#2196FF",
+        type = input.color
+    },
+
+    cor_put = input {
+        default = "#A020F0",
+        type = input.color
+    },
+
+    cor_neutra = input {
+        default = "#808080",
+        type = input.color
+    }
+}
+
+input_group {
+    "VISUALIZACAO",
+
+    mostrar_call = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_put = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_medias = input {
+        default = false,
+        type = input.boolean
+    }
+}
+
+-- =========================================
+-- 2. MEDIAS MOVES
+-- =========================================
+
+media_rapida = ema(close, ema_rapida)
+media_lenta = ema(close, ema_lenta)
+
+tendencia_alta =
+    media_rapida > media_lenta
+
+tendencia_baixa =
+    media_rapida < media_lenta
+
+-- =========================================
+-- 3. MOMENTUM
+-- =========================================
+
+momentum_alta =
+    close > close[periodo_momentum]
+
+momentum_baixa =
+    close < close[periodo_momentum]
+
+-- =========================================
+-- 4. SUPORTE E RESISTENCIA
+-- =========================================
+
+resistencia =
+    highest(high[1], periodo_rompimento)
+
+suporte =
+    lowest(low[1], periodo_rompimento)
+
+-- =========================================
+-- 5. ROMPIMENTOS
+-- =========================================
+
+rompimento_alta =
+    close > resistencia and
+    close[1] <= resistencia[1]
+
+rompimento_baixa =
+    close < suporte and
+    close[1] >= suporte[1]
+
+-- =========================================
+-- 6. RETOMADA DA MEDIA RAPIDA
+-- =========================================
+
+retomada_alta =
+    close > media_rapida and
+    close[1] <= media_rapida[1]
+
+retomada_baixa =
+    close < media_rapida and
+    close[1] >= media_rapida[1]
+
+-- =========================================
+-- 7. CONFIRMACAO DOS CANDLES
+-- =========================================
+
+candle_alta =
+    close > open
+
+candle_baixa =
+    close < open
+
+-- =========================================
+-- 8. SINAIS PRINCIPAIS
+-- =========================================
+
+condicao_call =
+    tendencia_alta and
+    momentum_alta and
+    candle_alta and
+    (rompimento_alta or retomada_alta)
+
+condicao_put =
+    tendencia_baixa and
+    momentum_baixa and
+    candle_baixa and
+    (rompimento_baixa or retomada_baixa)
+
+-- =========================================
+-- 9. EVITAR SINAIS CONTRADITORIOS
+-- =========================================
+
+sinal_call =
+    condicao_call and
+    not condicao_put
+
+sinal_put =
+    condicao_put and
+    not condicao_call
+
+-- =========================================
+-- 10. SETAS NO GRAFICO
+-- =========================================
+
+plot_shape(
+    mostrar_call and sinal_call,
+    "CALL",
+    shape_style.triangleup,
+    shape_size.large,
+    cor_call,
+    shape_location.belowbar
+)
+
+plot_shape(
+    mostrar_put and sinal_put,
+    "PUT",
+    shape_style.triangledown,
+    shape_size.large,
+    cor_put,
+    shape_location.abovebar
+)
+
+-- =========================================
+-- 11. MEDIAS OPCIONAIS
+-- =========================================
+
+if mostrar_medias then
+
+    plot(
+        media_rapida,
+        "EMA RAPIDA",
+        cor_call,
+        1
+    )
+
+    plot(
+        media_lenta,
+        "EMA LENTA",
+        cor_put,
+        1
+    )
+
+end
+
+-- =========================================
+-- 12. ESTADO DO MERCADO
+-- =========================================
+
+estado_neutro =
+    not sinal_call and
+    not sinal_put
+
+-- Indicador sem envio de ordens.
+-- Nenhuma previsao de preco futuro.
