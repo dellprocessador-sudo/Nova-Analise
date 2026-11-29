@@ -1,0 +1,78 @@
+
+instrument {
+    name = "QMS EMA 200 + 30 CROSS",
+    short_name = "QMS EMA CROSS",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+input_group {
+    "MEDIAS",
+    periodo_rapida = input {
+        default = 30,
+        type = input.integer,
+        min = 2,
+        max = 100
+    },
+    periodo_lenta = input {
+        default = 200,
+        type = input.integer,
+        min = 50,
+        max = 500
+    }
+}
+
+input_group {
+    "CORES",
+    cor_alta = input {
+        default = "#00C853",
+        type = input.color
+    },
+    cor_baixa = input {
+        default = "#FF0000",
+        type = input.color
+    },
+    cor_ema200 = input {
+        default = "#FFD700",
+        type = input.color
+    }
+}
+
+input_group {
+    "VISUALIZACAO",
+    mostrar_ema200 = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+-- CALCULO DAS MEDIAS
+ema30 = ema(close, periodo_rapida)
+ema200 = ema(close, periodo_lenta)
+
+-- CRUZAMENTOS
+cruzamento_alta =
+    ema30 > ema200 and
+    ema30[1] <= ema200[1]
+
+cruzamento_baixa =
+    ema30 < ema200 and
+    ema30[1] >= ema200[1]
+
+-- COLORACAO CONFORME A POSICAO
+cor_ema30 = cor_baixa
+
+if ema30 > ema200 then
+    cor_ema30 = cor_alta
+end
+
+if ema30 < ema200 then
+    cor_ema30 = cor_baixa
+end
+
+-- PLOTAGEM DAS MEDIAS
+plot(ema30, "EMA 30", cor_ema30, 3)
+
+if mostrar_ema200 then
+    plot(ema200, "EMA 200", cor_ema200, 2)
+end
