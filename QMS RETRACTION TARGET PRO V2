@@ -1,0 +1,162 @@
+ instrument {
+    name = "QMS RETRACTION TARGET PRO V2",
+    short_name = "QMS RET 30S",
+    overlay = true
+}
+
+-- ==========================================
+-- CONFIGURACAO
+-- ==========================================
+
+input_group {
+    "Deteccao da Pernada",
+
+    periodo = input(
+        20,
+        "Periodo de analise",
+        input.integer,
+        5,
+        200
+    )
+}
+
+input_group {
+    "Niveis de Retracao",
+
+    mostrar_38 = input(true, "Mostrar RET 38.2"),
+    mostrar_50 = input(true, "Mostrar RET 50"),
+    mostrar_61 = input(true, "Mostrar RET 61.8"),
+    mostrar_78 = input(true, "Mostrar RET 78.6")
+}
+
+-- ==========================================
+-- IDENTIFICACAO DA PERNADA
+-- ==========================================
+
+local topo = highest(high[1], periodo)
+local fundo = lowest(low[1], periodo)
+
+local amplitude = topo - fundo
+
+local alta = close > close[periodo]
+local baixa = close < close[periodo]
+
+local valido = amplitude > 0
+
+local ativo = valido and (alta or baixa)
+
+-- ==========================================
+-- CALCULO DOS NIVEIS
+-- ==========================================
+
+local ret38_alta =
+    topo - amplitude * 0.382
+
+local ret50_alta =
+    topo - amplitude * 0.500
+
+local ret61_alta =
+    topo - amplitude * 0.618
+
+local ret78_alta =
+    topo - amplitude * 0.786
+
+local ret38_baixa =
+    fundo + amplitude * 0.382
+
+local ret50_baixa =
+    fundo + amplitude * 0.500
+
+local ret61_baixa =
+    fundo + amplitude * 0.618
+
+local ret78_baixa =
+    fundo + amplitude * 0.786
+
+-- ==========================================
+-- SELECAO DA DIRECAO
+-- ==========================================
+
+local ret38 = iff(
+    alta,
+    ret38_alta,
+    ret38_baixa
+)
+
+local ret50 = iff(
+    alta,
+    ret50_alta,
+    ret50_baixa
+)
+
+local ret61 = iff(
+    alta,
+    ret61_alta,
+    ret61_baixa
+)
+
+local ret78 = iff(
+    alta,
+    ret78_alta,
+    ret78_baixa
+)
+
+-- ==========================================
+-- POSICAO DO PRECO NOS NIVEIS
+-- ==========================================
+
+local tocou38 =
+    alta and low <= ret38 or
+    baixa and high >= ret38
+
+local tocou50 =
+    alta and low <= ret50 or
+    baixa and high >= ret50
+
+local tocou61 =
+    alta and low <= ret61 or
+    baixa and high >= ret61
+
+local tocou78 =
+    alta and low <= ret78 or
+    baixa and high >= ret78
+
+-- ==========================================
+-- MARCADORES SEM PLOT DE PRECO
+-- ==========================================
+
+plot_shape(
+    ativo and mostrar_38 and tocou38,
+    "RET 38.2",
+    shape_style.circle,
+    shape_size.tiny,
+    "#2196FF",
+    shape_location.abovebar
+)
+
+plot_shape(
+    ativo and mostrar_50 and tocou50,
+    "RET 50",
+    shape_style.circle,
+    shape_size.tiny,
+    "#FFD700",
+    shape_location.abovebar
+)
+
+plot_shape(
+    ativo and mostrar_61 and tocou61,
+    "RET 61.8",
+    shape_style.circle,
+    shape_size.tiny,
+    "#FF8C00",
+    shape_location.abovebar
+)
+
+plot_shape(
+    ativo and mostrar_78 and tocou78,
+    "RET 78.6",
+    shape_style.circle,
+    shape_size.tiny,
+    "#A020F0",
+    shape_location.abovebar
+)
