@@ -1,0 +1,498 @@
+
+instrument {
+    name = "QMS EASY MASTER 30S PRO",
+    short_name = "QMS EASY 30S",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- =========================================
+-- 1. CONFIGURACOES PRINCIPAIS
+-- =========================================
+
+input_group {
+    "MEDIAS E TENDENCIA",
+
+    ema_rapida = input {
+        default = 9,
+        type = input.integer,
+        min = 3,
+        max = 30
+    },
+
+    ema_lenta = input {
+        default = 21,
+        type = input.integer,
+        min = 5,
+        max = 60
+    }
+}
+
+input_group {
+    "DETECCAO DE MOVIMENTO",
+
+    periodo_rompimento = input {
+        default = 10,
+        type = input.integer,
+        min = 3,
+        max = 30
+    },
+
+    periodo_momentum = input {
+        default = 3,
+        type = input.integer,
+        min = 1,
+        max = 10
+    }
+}
+
+-- =========================================
+-- 2. RETRACOES FIBONACCI
+-- =========================================
+
+input_group {
+    "QMS RETRACTION TARGET",
+
+    periodo_retracao = input {
+        default = 20,
+        type = input.integer,
+        min = 5,
+        max = 200
+    },
+
+    mostrar_38 = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_50 = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_61 = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_78 = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+-- =========================================
+-- 3. VISUALIZACAO
+-- =========================================
+
+input_group {
+    "SINAIS",
+
+    mostrar_call = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_put = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_medias = input {
+        default = false,
+        type = input.boolean
+    }
+}
+
+-- =========================================
+-- 4. CORES
+-- =========================================
+
+input_group {
+    "CORES DOS SINAIS",
+
+    cor_call = input {
+        default = "#2196FF",
+        type = input.color
+    },
+
+    cor_put = input {
+        default = "#A020F0",
+        type = input.color
+    }
+}
+
+-- =========================================
+-- 5. MEDIAS MOVEIS
+-- =========================================
+
+media_rapida = ema(close, ema_rapida)
+media_lenta = ema(close, ema_lenta)
+
+tendencia_alta =
+    media_rapida > media_lenta
+
+tendencia_baixa =
+    media_rapida < media_lenta
+
+-- =========================================
+-- 6. MOMENTUM
+-- =========================================
+
+momentum_alta =
+    close > close[periodo_momentum]
+
+momentum_baixa =
+    close < close[periodo_momentum]
+
+-- =========================================
+-- 7. SUPORTE E RESISTENCIA
+-- =========================================
+
+resistencia =
+    highest(high[1], periodo_rompimento)
+
+suporte =
+    lowest(low[1], periodo_rompimento)
+
+-- =========================================
+-- 8. ROMPIMENTOS
+-- =========================================
+
+rompimento_alta =
+    close > resistencia and
+    close[1] <= resistencia[1]
+
+rompimento_baixa =
+    close < suporte and
+    close[1] >= suporte[1]
+
+-- =========================================
+-- 9. RETOMADA DAS MEDIAS
+-- =========================================
+
+retomada_alta =
+    close > media_rapida and
+    close[1] <= media_rapida[1]
+
+retomada_baixa =
+    close < media_rapida and
+    close[1] >= media_rapida[1]
+
+-- =========================================
+-- 10. CONFIRMACAO DOS CANDLES
+-- =========================================
+
+candle_alta =
+    close > open
+
+candle_baixa =
+    close < open
+
+-- =========================================
+-- 11. IDENTIFICACAO DA PERNADA
+-- =========================================
+
+topo_retracao =
+    highest(high[1], periodo_retracao)
+
+fundo_retracao =
+    lowest(low[1], periodo_retracao)
+
+amplitude_retracao =
+    topo_retracao - fundo_retracao
+
+pernada_alta =
+    close > close[periodo_retracao]
+
+pernada_baixa =
+    close < close[periodo_retracao]
+
+retrace_valido =
+    amplitude_retracao > 0 and
+    (pernada_alta or pernada_baixa)
+
+-- =========================================
+-- 12. RETRACOES DE ALTA
+-- =========================================
+
+ret38_alta =
+    topo_retracao -
+    (amplitude_retracao * 0.382)
+
+ret50_alta =
+    topo_retracao -
+    (amplitude_retracao * 0.500)
+
+ret61_alta =
+    topo_retracao -
+    (amplitude_retracao * 0.618)
+
+ret78_alta =
+    topo_retracao -
+    (amplitude_retracao * 0.786)
+
+-- =========================================
+-- 13. RETRACOES DE BAIXA
+-- =========================================
+
+ret38_baixa =
+    fundo_retracao +
+    (amplitude_retracao * 0.382)
+
+ret50_baixa =
+    fundo_retracao +
+    (amplitude_retracao * 0.500)
+
+ret61_baixa =
+    fundo_retracao +
+    (amplitude_retracao * 0.618)
+
+ret78_baixa =
+    fundo_retracao +
+    (amplitude_retracao * 0.786)
+
+-- =========================================
+-- 14. SELECAO DOS NIVEIS
+-- =========================================
+
+ret38 =
+    iff(
+        pernada_alta,
+        ret38_alta,
+        ret38_baixa
+    )
+
+ret50 =
+    iff(
+        pernada_alta,
+        ret50_alta,
+        ret50_baixa
+    )
+
+ret61 =
+    iff(
+        pernada_alta,
+        ret61_alta,
+        ret61_baixa
+    )
+
+ret78 =
+    iff(
+        pernada_alta,
+        ret78_alta,
+        ret78_baixa
+    )
+
+-- =========================================
+-- 15. TOLERANCIA DA RETRACAO
+-- =========================================
+
+tolerancia =
+    amplitude_retracao * 0.03
+
+-- =========================================
+-- 16. TOQUE NAS RETRACOES DE ALTA
+-- =========================================
+
+toque_retracao_alta =
+    retrace_valido and
+    pernada_alta and
+    (
+        (
+            low <= ret38_alta + tolerancia and
+            close >= ret38_alta - tolerancia
+        )
+        or
+        (
+            low <= ret50_alta + tolerancia and
+            close >= ret50_alta - tolerancia
+        )
+        or
+        (
+            low <= ret61_alta + tolerancia and
+            close >= ret61_alta - tolerancia
+        )
+        or
+        (
+            low <= ret78_alta + tolerancia and
+            close >= ret78_alta - tolerancia
+        )
+    )
+
+-- =========================================
+-- 17. TOQUE NAS RETRACOES DE BAIXA
+-- =========================================
+
+toque_retracao_baixa =
+    retrace_valido and
+    pernada_baixa and
+    (
+        (
+            high >= ret38_baixa - tolerancia and
+            close <= ret38_baixa + tolerancia
+        )
+        or
+        (
+            high >= ret50_baixa - tolerancia and
+            close <= ret50_baixa + tolerancia
+        )
+        or
+        (
+            high >= ret61_baixa - tolerancia and
+            close <= ret61_baixa + tolerancia
+        )
+        or
+        (
+            high >= ret78_baixa - tolerancia and
+            close <= ret78_baixa + tolerancia
+        )
+    )
+
+-- =========================================
+-- 18. SINAL CALL INTEGRADO
+-- =========================================
+
+condicao_call =
+    tendencia_alta and
+    momentum_alta and
+    candle_alta and
+    toque_retracao_alta and
+    (
+        rompimento_alta or
+        retomada_alta
+    )
+
+-- =========================================
+-- 19. SINAL PUT INTEGRADO
+-- =========================================
+
+condicao_put =
+    tendencia_baixa and
+    momentum_baixa and
+    candle_baixa and
+    toque_retracao_baixa and
+    (
+        rompimento_baixa or
+        retomada_baixa
+    )
+
+-- =========================================
+-- 20. EVITAR SINAIS CONTRADITORIOS
+-- =========================================
+
+sinal_call =
+    condicao_call and
+    not condicao_put
+
+sinal_put =
+    condicao_put and
+    not condicao_call
+
+-- =========================================
+-- 21. SETAS NO GRAFICO
+-- =========================================
+
+plot_shape(
+    mostrar_call and sinal_call,
+    "CALL",
+    shape_style.triangleup,
+    shape_size.large,
+    cor_call,
+    shape_location.belowbar
+)
+
+plot_shape(
+    mostrar_put and sinal_put,
+    "PUT",
+    shape_style.triangledown,
+    shape_size.large,
+    cor_put,
+    shape_location.abovebar
+)
+
+-- =========================================
+-- 22. PROJECAO DAS RETRACOES
+-- =========================================
+
+plot(
+    iff(
+        retrace_valido and mostrar_38,
+        ret38,
+        na
+    ),
+    "RET 38.2",
+    "#2196FF",
+    1
+)
+
+plot(
+    iff(
+        retrace_valido and mostrar_50,
+        ret50,
+        na
+    ),
+    "RET 50",
+    "#FFD700",
+    2
+)
+
+plot(
+    iff(
+        retrace_valido and mostrar_61,
+        ret61,
+        na
+    ),
+    "RET 61.8",
+    "#FF8C00",
+    2
+)
+
+plot(
+    iff(
+        retrace_valido and mostrar_78,
+        ret78,
+        na
+    ),
+    "RET 78.6",
+    "#A020F0",
+    2
+)
+
+-- =========================================
+-- 23. MEDIAS OPCIONAIS
+-- =========================================
+
+if mostrar_medias then
+
+    plot(
+        media_rapida,
+        "EMA RAPIDA",
+        "#2196FF",
+        1
+    )
+
+    plot(
+        media_lenta,
+        "EMA LENTA",
+        "#A020F0",
+        1
+    )
+
+end
+
+-- =========================================
+-- 24. ESTADO DO INDICADOR
+-- =========================================
+
+estado_neutro =
+    not sinal_call and
+    not sinal_put
+
+-- =========================================
+-- FIM QMS EASY MASTER 30S PRO
+-- =========================================
+
+-- Somente leitura.
+-- Nao envia ordens.
+-- Sem candles sinteticos.
