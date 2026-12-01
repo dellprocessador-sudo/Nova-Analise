@@ -1,0 +1,767 @@
+
+instrument {
+    name = "QMS MASTER CONFLUENCE PRO 30S ADAPTIVE",
+    short_name = "QMS MICRO 30S",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- =====================================================
+-- 1. CONFIGURACOES PRINCIPAIS
+-- =====================================================
+
+input_group {
+    "TENDENCIA PRINCIPAL",
+
+    ema_rapida = input {
+        default = 9,
+        type = input.integer,
+        min = 3,
+        max = 30
+    },
+
+    ema_lenta = input {
+        default = 21,
+        type = input.integer,
+        min = 5,
+        max = 60
+    },
+
+    periodo_momentum = input {
+        default = 3,
+        type = input.integer,
+        min = 1,
+        max = 10
+    }
+}
+
+input_group {
+    "MICROESTRUTURA",
+
+    micro_curta = input {
+        default = 3,
+        type = input.integer,
+        min = 2,
+        max = 5
+    },
+
+    micro_media = input {
+        default = 5,
+        type = input.integer,
+        min = 3,
+        max = 10
+    },
+
+    micro_longa = input {
+        default = 10,
+        type = input.integer,
+        min = 5,
+        max = 20
+    }
+}
+
+input_group {
+    "FILTRO ADAPTATIVO",
+
+    fator_lateral = input {
+        default = 12,
+        type = input.integer,
+        min = 5,
+        max = 30
+    },
+
+    fator_corpo = input {
+        default = 35,
+        type = input.integer,
+        min = 15,
+        max = 70
+    },
+
+    filtrar_volatilidade = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "SUPORTE E RESISTENCIA",
+
+    periodo_sr = input {
+        default = 20,
+        type = input.integer,
+        min = 5,
+        max = 200
+    },
+
+    mostrar_suporte = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_resistencia = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "ROMPIMENTO",
+
+    periodo_rompimento = input {
+        default = 10,
+        type = input.integer,
+        min = 3,
+        max = 30
+    }
+}
+
+input_group {
+    "RETRACOES FIBONACCI",
+
+    periodo_fibo = input {
+        default = 20,
+        type = input.integer,
+        min = 5,
+        max = 200
+    },
+
+    mostrar_38 = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_50 = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_61 = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_78 = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "SINAIS",
+
+    mostrar_call = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_put = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_medias = input {
+        default = false,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "CORES",
+
+    cor_call = input {
+        default = "#2196FF",
+        type = input.color
+    },
+
+    cor_put = input {
+        default = "#A020F0",
+        type = input.color
+    },
+
+    cor_suporte = input {
+        default = "#2196FF",
+        type = input.color
+    },
+
+    cor_resistencia = input {
+        default = "#A020F0",
+        type = input.color
+    },
+
+    cor_fibo38 = input {
+        default = "#FFD700",
+        type = input.color
+    },
+
+    cor_fibo50 = input {
+        default = "#FF8C00",
+        type = input.color
+    },
+
+    cor_fibo61 = input {
+        default = "#A020F0",
+        type = input.color
+    },
+
+    cor_fibo78 = input {
+        default = "#00BFA5",
+        type = input.color
+    }
+}
+
+-- =====================================================
+-- 2. TENDENCIA PRINCIPAL
+-- =====================================================
+
+media_rapida = ema(close, ema_rapida)
+media_lenta = ema(close, ema_lenta)
+
+range_candle = high - low
+range_medio = sma(high - low, 14)
+
+distancia_medias = media_rapida - media_lenta
+
+tendencia_alta =
+    media_rapida > media_lenta
+
+tendencia_baixa =
+    media_rapida < media_lenta
+
+momentum_alta =
+    close > close[periodo_momentum]
+
+momentum_baixa =
+    close < close[periodo_momentum]
+
+-- =====================================================
+-- 3. IDENTIFICACAO DAS MICROS DE 3 CANDLES
+-- =====================================================
+
+micro3_alta =
+    close > close[micro_curta] and
+    highest(high, micro_curta) >
+    highest(high[micro_curta], micro_curta)
+
+micro3_baixa =
+    close < close[micro_curta] and
+    lowest(low, micro_curta) <
+    lowest(low[micro_curta], micro_curta)
+
+-- =====================================================
+-- 4. MICROESTRUTURA DE 5 CANDLES
+-- =====================================================
+
+topo_micro5 =
+    highest(high, micro_media)
+
+topo_anterior5 =
+    highest(high[micro_media], micro_media)
+
+fundo_micro5 =
+    lowest(low, micro_media)
+
+fundo_anterior5 =
+    lowest(low[micro_media], micro_media)
+
+micro5_alta =
+    topo_micro5 > topo_anterior5 and
+    fundo_micro5 > fundo_anterior5
+
+micro5_baixa =
+    topo_micro5 < topo_anterior5 and
+    fundo_micro5 < fundo_anterior5
+
+-- =====================================================
+-- 5. MICROESTRUTURA DE 10 CANDLES
+-- =====================================================
+
+topo_micro10 =
+    highest(high, micro_longa)
+
+topo_anterior10 =
+    highest(high[micro_longa], micro_longa)
+
+fundo_micro10 =
+    lowest(low, micro_longa)
+
+fundo_anterior10 =
+    lowest(low[micro_longa], micro_longa)
+
+micro10_alta =
+    topo_micro10 > topo_anterior10 and
+    fundo_micro10 > fundo_anterior10
+
+micro10_baixa =
+    topo_micro10 < topo_anterior10 and
+    fundo_micro10 < fundo_anterior10
+
+-- =====================================================
+-- 6. CONFLUENCIA DAS MICROS
+-- =====================================================
+
+micro_alta_forte =
+    micro3_alta and
+    micro5_alta and
+    micro10_alta
+
+micro_baixa_forte =
+    micro3_baixa and
+    micro5_baixa and
+    micro10_baixa
+
+micro_alta_media =
+    (micro3_alta and micro5_alta) or
+    (micro5_alta and micro10_alta) or
+    (micro3_alta and micro10_alta)
+
+micro_baixa_media =
+    (micro3_baixa and micro5_baixa) or
+    (micro5_baixa and micro10_baixa) or
+    (micro3_baixa and micro10_baixa)
+
+-- =====================================================
+-- 7. DETECCAO DE MERCADO LATERAL
+-- =====================================================
+
+mercado_lateral =
+    distancia_medias <= range_medio *
+    (fator_lateral / 100) and
+
+    distancia_medias >= -range_medio *
+    (fator_lateral / 100)
+
+mercado_direcional_alta =
+    tendencia_alta and
+    distancia_medias > range_medio * 0.20
+
+mercado_direcional_baixa =
+    tendencia_baixa and
+    distancia_medias < -range_medio * 0.20
+
+-- =====================================================
+-- 8. FILTRAGEM ADAPTATIVA
+-- =====================================================
+
+-- Mercado lateral exige as tres micros.
+
+micro_alta_ok =
+    (mercado_lateral and micro_alta_forte) or
+
+    (not mercado_lateral and micro_alta_media)
+
+micro_baixa_ok =
+    (mercado_lateral and micro_baixa_forte) or
+
+    (not mercado_lateral and micro_baixa_media)
+
+-- Bloqueia contradicao estrutural forte.
+
+bloqueio_call =
+    micro5_baixa and micro10_baixa
+
+bloqueio_put =
+    micro5_alta and micro10_alta
+
+-- =====================================================
+-- 9. FILTRO DE VOLATILIDADE
+-- =====================================================
+
+volatilidade_normal =
+    range_candle > range_medio * 0.45 and
+    range_candle < range_medio * 2.80
+
+volatilidade_ok =
+    (not filtrar_volatilidade) or
+    volatilidade_normal
+
+-- =====================================================
+-- 10. QUALIDADE DOS CANDLES
+-- =====================================================
+
+corpo =
+    close - open
+
+corpo_alta =
+    close > open and
+    corpo > range_candle * (fator_corpo / 100)
+
+corpo_baixa =
+    close < open and
+    -corpo > range_candle * (fator_corpo / 100)
+
+fechamento_alta =
+    close > low + range_candle * 0.70
+
+fechamento_baixa =
+    close < low + range_candle * 0.30
+
+candle_forte_alta =
+    corpo_alta and fechamento_alta
+
+candle_forte_baixa =
+    corpo_baixa and fechamento_baixa
+
+-- =====================================================
+-- 11. SUPORTE E RESISTENCIA
+-- =====================================================
+
+suporte =
+    lowest(low[1], periodo_sr)
+
+resistencia =
+    highest(high[1], periodo_sr)
+
+nivel_valido =
+    suporte < resistencia
+
+plot(
+    iff(
+        mostrar_suporte and nivel_valido,
+        suporte,
+        na
+    ),
+    "SUPORTE",
+    cor_suporte,
+    2
+)
+
+plot(
+    iff(
+        mostrar_resistencia and nivel_valido,
+        resistencia,
+        na
+    ),
+    "RESISTENCIA",
+    cor_resistencia,
+    2
+)
+
+-- =====================================================
+-- 12. ROMPIMENTOS COM FILTRO DE FORCA
+-- =====================================================
+
+resistencia_romp =
+    highest(high[1], periodo_rompimento)
+
+suporte_romp =
+    lowest(low[1], periodo_rompimento)
+
+rompimento_alta =
+    close > resistencia_romp and
+    close[1] <= resistencia_romp[1]
+
+rompimento_baixa =
+    close < suporte_romp and
+    close[1] >= suporte_romp[1]
+
+rompimento_alta_forte =
+    rompimento_alta and
+    candle_forte_alta and
+    volatilidade_ok
+
+rompimento_baixa_forte =
+    rompimento_baixa and
+    candle_forte_baixa and
+    volatilidade_ok
+
+-- =====================================================
+-- 13. RETOMADA DAS MEDIAS
+-- =====================================================
+
+retomada_alta =
+    close > media_rapida and
+    close[1] <= media_rapida[1]
+
+retomada_baixa =
+    close < media_rapida and
+    close[1] >= media_rapida[1]
+
+retomada_alta_valida =
+    retomada_alta and
+    candle_forte_alta
+
+retomada_baixa_valida =
+    retomada_baixa and
+    candle_forte_baixa
+
+-- =====================================================
+-- 14. IDENTIFICACAO DA PERNADA
+-- =====================================================
+
+topo_fibo =
+    highest(high[1], periodo_fibo)
+
+fundo_fibo =
+    lowest(low[1], periodo_fibo)
+
+amplitude =
+    topo_fibo - fundo_fibo
+
+fibo_valido =
+    amplitude > 0
+
+direcao_alta =
+    close > close[periodo_fibo]
+
+direcao_baixa =
+    close < close[periodo_fibo]
+
+-- =====================================================
+-- 15. NIVEIS FIBONACCI
+-- =====================================================
+
+ret38_alta =
+    topo_fibo - amplitude * 0.382
+
+ret50_alta =
+    topo_fibo - amplitude * 0.500
+
+ret61_alta =
+    topo_fibo - amplitude * 0.618
+
+ret78_alta =
+    topo_fibo - amplitude * 0.786
+
+ret38_baixa =
+    fundo_fibo + amplitude * 0.382
+
+ret50_baixa =
+    fundo_fibo + amplitude * 0.500
+
+ret61_baixa =
+    fundo_fibo + amplitude * 0.618
+
+ret78_baixa =
+    fundo_fibo + amplitude * 0.786
+
+ret38 =
+    iff(direcao_alta, ret38_alta, ret38_baixa)
+
+ret50 =
+    iff(direcao_alta, ret50_alta, ret50_baixa)
+
+ret61 =
+    iff(direcao_alta, ret61_alta, ret61_baixa)
+
+ret78 =
+    iff(direcao_alta, ret78_alta, ret78_baixa)
+
+-- =====================================================
+-- 16. IDENTIFICACAO DOS TOQUES
+-- =====================================================
+
+tocou38 =
+    (direcao_alta and low <= ret38) or
+    (direcao_baixa and high >= ret38)
+
+tocou50 =
+    (direcao_alta and low <= ret50) or
+    (direcao_baixa and high >= ret50)
+
+tocou61 =
+    (direcao_alta and low <= ret61) or
+    (direcao_baixa and high >= ret61)
+
+tocou78 =
+    (direcao_alta and low <= ret78) or
+    (direcao_baixa and high >= ret78)
+
+zona_retracao_alta =
+    direcao_alta and
+    (tocou38 or tocou50 or tocou61 or tocou78)
+
+zona_retracao_baixa =
+    direcao_baixa and
+    (tocou38 or tocou50 or tocou61 or tocou78)
+
+-- =====================================================
+-- 17. REJEICAO DAS RETRACOES
+-- =====================================================
+
+toque_anterior_alta =
+    (low[1] <= ret38[1] or
+     low[1] <= ret50[1] or
+     low[1] <= ret61[1] or
+     low[1] <= ret78[1])
+
+toque_anterior_baixa =
+    (high[1] >= ret38[1] or
+     high[1] >= ret50[1] or
+     high[1] >= ret61[1] or
+     high[1] >= ret78[1])
+
+confirmacao_retracao_alta =
+    fibo_valido and
+    direcao_alta and
+    (zona_retracao_alta or toque_anterior_alta) and
+    candle_forte_alta and
+    close > close[1]
+
+confirmacao_retracao_baixa =
+    fibo_valido and
+    direcao_baixa and
+    (zona_retracao_baixa or toque_anterior_baixa) and
+    candle_forte_baixa and
+    close < close[1]
+
+-- =====================================================
+-- 18. MARCACAO FIBONACCI
+-- =====================================================
+
+plot(
+    iff(fibo_valido and mostrar_38, ret38, na),
+    "FIBO 38.2",
+    cor_fibo38,
+    1
+)
+
+plot(
+    iff(fibo_valido and mostrar_50, ret50, na),
+    "FIBO 50",
+    cor_fibo50,
+    1
+)
+
+plot(
+    iff(fibo_valido and mostrar_61, ret61, na),
+    "FIBO 61.8",
+    cor_fibo61,
+    1
+)
+
+plot(
+    iff(fibo_valido and mostrar_78, ret78, na),
+    "FIBO 78.6",
+    cor_fibo78,
+    1
+)
+
+-- =====================================================
+-- 19. CONFLUENCIA FINAL DE ALTA
+-- =====================================================
+
+base_call =
+    tendencia_alta and
+    momentum_alta and
+    micro_alta_ok and
+    not bloqueio_call and
+    volatilidade_ok and
+    candle_forte_alta
+
+gatilho_call =
+    rompimento_alta_forte or
+    retomada_alta_valida or
+    confirmacao_retracao_alta
+
+condicao_call =
+    base_call and
+    gatilho_call and
+    (
+        confirmacao_retracao_alta or
+        rompimento_alta_forte or
+        close > resistencia
+    )
+
+-- =====================================================
+-- 20. CONFLUENCIA FINAL DE BAIXA
+-- =====================================================
+
+base_put =
+    tendencia_baixa and
+    momentum_baixa and
+    micro_baixa_ok and
+    not bloqueio_put and
+    volatilidade_ok and
+    candle_forte_baixa
+
+gatilho_put =
+    rompimento_baixa_forte or
+    retomada_baixa_valida or
+    confirmacao_retracao_baixa
+
+condicao_put =
+    base_put and
+    gatilho_put and
+    (
+        confirmacao_retracao_baixa or
+        rompimento_baixa_forte or
+        close < suporte
+    )
+
+-- =====================================================
+-- 21. BLOQUEIO DE CONFLITOS
+-- =====================================================
+
+sinal_call_bruto =
+    condicao_call and
+    not condicao_put
+
+sinal_put_bruto =
+    condicao_put and
+    not condicao_call
+
+-- Evita repetir a mesma seta em candles consecutivos.
+
+sinal_call =
+    sinal_call_bruto and
+    not sinal_call_bruto[1]
+
+sinal_put =
+    sinal_put_bruto and
+    not sinal_put_bruto[1]
+
+-- =====================================================
+-- 22. SETAS PRINCIPAIS
+-- =====================================================
+
+plot_shape(
+    mostrar_call and sinal_call,
+    "CALL MICRO MASTER",
+    shape_style.triangleup,
+    shape_size.large,
+    cor_call,
+    shape_location.belowbar
+)
+
+plot_shape(
+    mostrar_put and sinal_put,
+    "PUT MICRO MASTER",
+    shape_style.triangledown,
+    shape_size.large,
+    cor_put,
+    shape_location.abovebar
+)
+
+-- =====================================================
+-- 23. MEDIAS OPCIONAIS
+-- =====================================================
+
+if mostrar_medias then
+
+    plot(
+        media_rapida,
+        "EMA RAPIDA",
+        cor_call,
+        1
+    )
+
+    plot(
+        media_lenta,
+        "EMA LENTA",
+        cor_put,
+        1
+    )
+
+end
+
+-- =====================================================
+-- FIM DO QMS MICROSTRUCTURE ADAPTIVE
+-- =====================================================
+
+-- TIMEFRAME: 30 SEGUNDOS
+-- MICROESTRUTURA: 3 / 5 / 10 CANDLES
+-- FILTRAGEM: ADAPTATIVA
+-- SOMENTE LEITURA
+-- SEM ENVIO DE ORDENS
+-- SEM CANDLES SINTETICOS
+-- SEM GARANTIA DE PREVISAO
