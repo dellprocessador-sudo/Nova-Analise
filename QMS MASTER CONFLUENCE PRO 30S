@@ -1,0 +1,490 @@
+
+instrument {
+    name = "QMS MASTER CONFLUENCE PRO 30S",
+    short_name = "QMS MASTER 30S",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- ==========================================
+-- 1. CONFIGURACOES
+-- ==========================================
+
+input_group {
+    "TENDENCIA E MOMENTUM",
+
+    ema_rapida = input {
+        default = 9,
+        type = input.integer,
+        min = 3,
+        max = 30
+    },
+
+    ema_lenta = input {
+        default = 21,
+        type = input.integer,
+        min = 5,
+        max = 60
+    },
+
+    periodo_momentum = input {
+        default = 3,
+        type = input.integer,
+        min = 1,
+        max = 10
+    }
+}
+
+input_group {
+    "SUPORTE E RESISTENCIA",
+
+    periodo_sr = input {
+        default = 20,
+        type = input.integer,
+        min = 5,
+        max = 200
+    },
+
+    mostrar_suporte = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_resistencia = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "ROMPIMENTO",
+
+    periodo_rompimento = input {
+        default = 10,
+        type = input.integer,
+        min = 3,
+        max = 30
+    }
+}
+
+input_group {
+    "RETRACOES FIBONACCI",
+
+    periodo_fibo = input {
+        default = 20,
+        type = input.integer,
+        min = 5,
+        max = 200
+    },
+
+    mostrar_38 = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_50 = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_61 = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_78 = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "SINAIS",
+
+    mostrar_call = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_put = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_medias = input {
+        default = false,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "CORES",
+
+    cor_call = input {
+        default = "#2196FF",
+        type = input.color
+    },
+
+    cor_put = input {
+        default = "#A020F0",
+        type = input.color
+    },
+
+    cor_suporte = input {
+        default = "#2196FF",
+        type = input.color
+    },
+
+    cor_resistencia = input {
+        default = "#A020F0",
+        type = input.color
+    },
+
+    cor_fibo38 = input {
+        default = "#FFD700",
+        type = input.color
+    },
+
+    cor_fibo50 = input {
+        default = "#FF8C00",
+        type = input.color
+    },
+
+    cor_fibo61 = input {
+        default = "#A020F0",
+        type = input.color
+    },
+
+    cor_fibo78 = input {
+        default = "#00BFA5",
+        type = input.color
+    }
+}
+
+-- ==========================================
+-- 2. MEDIAS EXPONENCIAIS
+-- ==========================================
+
+media_rapida = ema(close, ema_rapida)
+media_lenta = ema(close, ema_lenta)
+
+tendencia_alta =
+    media_rapida > media_lenta
+
+tendencia_baixa =
+    media_rapida < media_lenta
+
+-- ==========================================
+-- 3. MOMENTUM
+-- ==========================================
+
+momentum_alta =
+    close > close[periodo_momentum]
+
+momentum_baixa =
+    close < close[periodo_momentum]
+
+-- ==========================================
+-- 4. SUPORTE E RESISTENCIA
+-- ==========================================
+
+suporte =
+    lowest(low[1], periodo_sr)
+
+resistencia =
+    highest(high[1], periodo_sr)
+
+nivel_valido =
+    suporte < resistencia
+
+plot(
+    iff(
+        mostrar_suporte and nivel_valido,
+        suporte,
+        na
+    ),
+    "SUPORTE",
+    cor_suporte,
+    2
+)
+
+plot(
+    iff(
+        mostrar_resistencia and nivel_valido,
+        resistencia,
+        na
+    ),
+    "RESISTENCIA",
+    cor_resistencia,
+    2
+)
+
+-- ==========================================
+-- 5. ROMPIMENTOS
+-- ==========================================
+
+resistencia_romp =
+    highest(high[1], periodo_rompimento)
+
+suporte_romp =
+    lowest(low[1], periodo_rompimento)
+
+rompimento_alta =
+    close > resistencia_romp and
+    close[1] <= resistencia_romp[1]
+
+rompimento_baixa =
+    close < suporte_romp and
+    close[1] >= suporte_romp[1]
+
+-- ==========================================
+-- 6. RETOMADA DAS MEDIAS
+-- ==========================================
+
+retomada_alta =
+    close > media_rapida and
+    close[1] <= media_rapida[1]
+
+retomada_baixa =
+    close < media_rapida and
+    close[1] >= media_rapida[1]
+
+-- ==========================================
+-- 7. IDENTIFICACAO DA PERNADA
+-- ==========================================
+
+topo_fibo =
+    highest(high[1], periodo_fibo)
+
+fundo_fibo =
+    lowest(low[1], periodo_fibo)
+
+amplitude =
+    topo_fibo - fundo_fibo
+
+fibo_valido =
+    amplitude > 0
+
+direcao_alta =
+    close > close[periodo_fibo]
+
+direcao_baixa =
+    close < close[periodo_fibo]
+
+-- ==========================================
+-- 8. NIVEIS FIBONACCI
+-- ==========================================
+
+ret38_alta =
+    topo_fibo - amplitude * 0.382
+
+ret50_alta =
+    topo_fibo - amplitude * 0.500
+
+ret61_alta =
+    topo_fibo - amplitude * 0.618
+
+ret78_alta =
+    topo_fibo - amplitude * 0.786
+
+ret38_baixa =
+    fundo_fibo + amplitude * 0.382
+
+ret50_baixa =
+    fundo_fibo + amplitude * 0.500
+
+ret61_baixa =
+    fundo_fibo + amplitude * 0.618
+
+ret78_baixa =
+    fundo_fibo + amplitude * 0.786
+
+ret38 =
+    iff(direcao_alta, ret38_alta, ret38_baixa)
+
+ret50 =
+    iff(direcao_alta, ret50_alta, ret50_baixa)
+
+ret61 =
+    iff(direcao_alta, ret61_alta, ret61_baixa)
+
+ret78 =
+    iff(direcao_alta, ret78_alta, ret78_baixa)
+
+-- ==========================================
+-- 9. IDENTIFICACAO DAS RETRACOES
+-- ==========================================
+
+tocou38 =
+    (direcao_alta and low <= ret38) or
+    (direcao_baixa and high >= ret38)
+
+tocou50 =
+    (direcao_alta and low <= ret50) or
+    (direcao_baixa and high >= ret50)
+
+tocou61 =
+    (direcao_alta and low <= ret61) or
+    (direcao_baixa and high >= ret61)
+
+tocou78 =
+    (direcao_alta and low <= ret78) or
+    (direcao_baixa and high >= ret78)
+
+-- ==========================================
+-- 10. MARCACAO FIBONACCI
+-- ==========================================
+
+plot_shape(
+    fibo_valido and mostrar_38 and tocou38,
+    "RET 38.2",
+    shape_style.circle,
+    shape_size.tiny,
+    cor_fibo38,
+    shape_location.abovebar
+)
+
+plot_shape(
+    fibo_valido and mostrar_50 and tocou50,
+    "RET 50",
+    shape_style.circle,
+    shape_size.tiny,
+    cor_fibo50,
+    shape_location.abovebar
+)
+
+plot_shape(
+    fibo_valido and mostrar_61 and tocou61,
+    "RET 61.8",
+    shape_style.circle,
+    shape_size.tiny,
+    cor_fibo61,
+    shape_location.abovebar
+)
+
+plot_shape(
+    fibo_valido and mostrar_78 and tocou78,
+    "RET 78.6",
+    shape_style.circle,
+    shape_size.tiny,
+    cor_fibo78,
+    shape_location.abovebar
+)
+
+-- ==========================================
+-- 11. CONFIRMACAO DOS CANDLES
+-- ==========================================
+
+candle_alta =
+    close > open
+
+candle_baixa =
+    close < open
+
+-- ==========================================
+-- 12. CONFLUENCIA DAS RETRACOES
+-- ==========================================
+
+zona_retracao_alta =
+    direcao_alta and
+    (tocou38 or tocou50 or tocou61 or tocou78)
+
+zona_retracao_baixa =
+    direcao_baixa and
+    (tocou38 or tocou50 or tocou61 or tocou78)
+
+-- ==========================================
+-- 13. SINAIS PRINCIPAIS
+-- ==========================================
+
+base_call =
+    tendencia_alta and
+    momentum_alta and
+    candle_alta and
+    (rompimento_alta or retomada_alta)
+
+base_put =
+    tendencia_baixa and
+    momentum_baixa and
+    candle_baixa and
+    (rompimento_baixa or retomada_baixa)
+
+-- ==========================================
+-- 14. SINAIS COM CONFLUENCIA
+-- ==========================================
+
+condicao_call =
+    base_call and
+    (
+        zona_retracao_alta or
+        close > resistencia
+    )
+
+condicao_put =
+    base_put and
+    (
+        zona_retracao_baixa or
+        close < suporte
+    )
+
+sinal_call =
+    condicao_call and
+    not condicao_put
+
+sinal_put =
+    condicao_put and
+    not condicao_call
+
+-- ==========================================
+-- 15. SETAS
+-- ==========================================
+
+plot_shape(
+    mostrar_call and sinal_call,
+    "CALL MASTER",
+    shape_style.triangleup,
+    shape_size.large,
+    cor_call,
+    shape_location.belowbar
+)
+
+plot_shape(
+    mostrar_put and sinal_put,
+    "PUT MASTER",
+    shape_style.triangledown,
+    shape_size.large,
+    cor_put,
+    shape_location.abovebar
+)
+
+-- ==========================================
+-- 16. MEDIAS OPCIONAIS
+-- ==========================================
+
+if mostrar_medias then
+
+    plot(
+        media_rapida,
+        "EMA RAPIDA",
+        cor_call,
+        1
+    )
+
+    plot(
+        media_lenta,
+        "EMA LENTA",
+        cor_put,
+        1
+    )
+
+end
+
+-- ==========================================
+-- FIM
+-- ==========================================
+
+-- QMS MASTER CONFLUENCE PRO 30S
+-- Somente leitura
+-- Sem envio de ordens
+-- Sem candles sinteticos
+-- Sem previsao garantida de preco
