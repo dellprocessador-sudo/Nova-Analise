@@ -1,0 +1,616 @@
+
+instrument {
+    name = "QMS ELLIOTT CONFLUENCE MASTER PRO",
+    short_name = "QMS ELLIOTT PRO",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- =====================================================
+-- 1. CONFIGURACOES
+-- =====================================================
+
+input_group {
+    "TENDENCIA",
+    ema_rapida = input(9, "EMA rapida", input.integer, 2, 50),
+    ema_lenta = input(21, "EMA lenta", input.integer, 5, 100)
+}
+
+input_group {
+    "MICROESTRUTURA",
+    micro_curta = input(3, "Micro curta", input.integer, 2, 10),
+    micro_media = input(5, "Micro media", input.integer, 3, 15),
+    micro_longa = input(10, "Micro longa", input.integer, 5, 30)
+}
+
+input_group {
+    "SUPORTE E RESISTENCIA",
+    periodo_sr = input(20, "Periodo S/R", input.integer, 5, 100)
+}
+
+input_group {
+    "FILTRO DE SINAIS",
+    pontuacao_minima = input(5, "Pontuacao minima", input.integer, 3, 8),
+    corpo_minimo = input(0.35, "Forca minima do candle", input.double, 0.10, 0.90),
+    mostrar_ondas = input(true, "Mostrar ondas Elliott"),
+    mostrar_fibo = input(true, "Mostrar Fibonacci"),
+    mostrar_sr = input(true, "Mostrar suporte e resistencia"),
+    mostrar_sinais = input(true, "Mostrar compra e venda")
+}
+
+input_group {
+    "CORES",
+    cor_compra = input { default = "#00E676", type = input.color },
+    cor_venda = input { default = "#FF3030", type = input.color },
+    cor_onda_alta = input { default = "#2196FF", type = input.color },
+    cor_onda_baixa = input { default = "#A020F0", type = input.color },
+    cor_correcao = input { default = "#FFD700", type = input.color },
+    cor_resistencia = input { default = "#FF5252", type = input.color },
+    cor_suporte = input { default = "#2196FF", type = input.color },
+    cor_fibo = input { default = "#FFF2A6", type = input.color }
+}
+
+-- =====================================================
+-- 2. MEDIAS E DIRECAO
+-- =====================================================
+
+ema9 = ema(close, ema_rapida)
+ema21 = ema(close, ema_lenta)
+
+tendencia_alta = ema9 > ema21
+tendencia_baixa = ema9 < ema21
+
+cruzamento_alta = ema9 > ema21 and ema9[1] <= ema21[1]
+cruzamento_baixa = ema9 < ema21 and ema9[1] >= ema21[1]
+
+-- =====================================================
+-- 3. MOMENTUM
+-- =====================================================
+
+momentum_curto = close - close[3]
+momentum_medio = close - close[5]
+momentum_longo = close - close[10]
+
+mom_compra =
+    momentum_curto > 0 and
+    momentum_medio > 0
+
+mom_venda =
+    momentum_curto < 0 and
+    momentum_medio < 0
+
+aceleracao_compra =
+    momentum_curto > momentum_curto[1]
+
+aceleracao_venda =
+    momentum_curto < momentum_curto[1]
+
+-- =====================================================
+-- 4. MICROESTRUTURA 3 / 5 / 10
+-- =====================================================
+
+micro3_alta = close > close[micro_curta]
+micro5_alta = close > close[micro_media]
+micro10_alta = close > close[micro_longa]
+
+micro3_baixa = close < close[micro_curta]
+micro5_baixa = close < close[micro_media]
+micro10_baixa = close < close[micro_longa]
+
+micro_compra =
+    micro3_alta and
+    (micro5_alta or micro10_alta)
+
+micro_venda =
+    micro3_baixa and
+    (micro5_baixa or micro10_baixa)
+
+-- =====================================================
+-- 5. FORCA DOS CANDLES
+-- =====================================================
+
+amplitude = high - low
+corpo = abs(close - open)
+
+forca_candle =
+    amplitude > 0 and
+    corpo / amplitude >= corpo_minimo
+
+candle_alta = close > open
+candle_baixa = close < open
+
+candle_forte_compra =
+    candle_alta and forca_candle
+
+candle_forte_venda =
+    candle_baixa and forca_candle
+
+-- =====================================================
+-- 6. SUPORTE E RESISTENCIA
+-- =====================================================
+
+resistencia = highest(high[1], periodo_sr)
+suporte = lowest(low[1], periodo_sr)
+
+rompimento_alta =
+    close > resistencia and
+    close[1] <= resistencia[1]
+
+rompimento_baixa =
+    close < suporte and
+    close[1] >= suporte[1]
+
+rejeicao_suporte =
+    low <= suporte and
+    close > suporte
+
+rejeicao_resistencia =
+    high >= resistencia and
+    close < resistencia
+
+if mostrar_sr then
+    plot(resistencia, "RESISTENCIA", cor_resistencia, 1)
+    plot(suporte, "SUPORTE", cor_suporte, 1)
+end
+
+-- =====================================================
+-- 7. FIBONACCI
+-- =====================================================
+
+maximo_fibo = highest(high, periodo_sr)
+minimo_fibo = lowest(low, periodo_sr)
+
+amplitude_fibo = maximo_fibo - minimo_fibo
+
+fibo_382 = maximo_fibo - amplitude_fibo * 0.382
+fibo_500 = maximo_fibo - amplitude_fibo * 0.500
+fibo_618 = maximo_fibo - amplitude_fibo * 0.618
+fibo_786 = maximo_fibo - amplitude_fibo * 0.786
+
+zona_382 =
+    close >= fibo_382 * 0.999 and
+    close <= fibo_382 * 1.001
+
+zona_500 =
+    close >= fibo_500 * 0.999 and
+    close <= fibo_500 * 1.001
+
+zona_618 =
+    close >= fibo_618 * 0.999 and
+    close <= fibo_618 * 1.001
+
+zona_786 =
+    close >= fibo_786 * 0.999 and
+    close <= fibo_786 * 1.001
+
+fibo_compra =
+    zona_500 or zona_618 or zona_786
+
+fibo_venda =
+    zona_382 or zona_500
+
+if mostrar_fibo then
+    plot(fibo_382, "FIBO 38.2", cor_fibo, 1)
+    plot(fibo_500, "FIBO 50", cor_fibo, 1)
+    plot(fibo_618, "FIBO 61.8", cor_fibo, 1)
+    plot(fibo_786, "FIBO 78.6", cor_fibo, 1)
+end
+
+-- =====================================================
+-- 8. PIVOS ESTRUTURAIS DE ELLIOTT
+-- =====================================================
+
+topo_pivo =
+    high[2] > high[1] and
+    high[2] > high[3]
+
+fundo_pivo =
+    low[2] < low[1] and
+    low[2] < low[3]
+
+topo_superior =
+    topo_pivo and
+    high[2] > high[5]
+
+fundo_superior =
+    fundo_pivo and
+    low[2] > low[5]
+
+topo_inferior =
+    topo_pivo and
+    high[2] < high[5]
+
+fundo_inferior =
+    fundo_pivo and
+    low[2] < low[5]
+
+-- =====================================================
+-- 9. CLASSIFICACAO ELLIOTT ESTIMADA
+-- =====================================================
+
+-- Ondas de impulso de alta
+onda1_alta =
+    fundo_pivo and
+    close[2] > close[5]
+
+onda2_alta =
+    fundo_superior and
+    tendencia_alta
+
+onda3_alta =
+    topo_superior and
+    momentum_medio > 0
+
+onda4_alta =
+    fundo_superior and
+    tendencia_alta and
+    close > ema21
+
+onda5_alta =
+    topo_superior and
+    momentum_curto > 0 and
+    momentum_curto < momentum_curto[1]
+
+-- Ondas de impulso de baixa
+onda1_baixa =
+    topo_pivo and
+    close[2] < close[5]
+
+onda2_baixa =
+    topo_inferior and
+    tendencia_baixa
+
+onda3_baixa =
+    fundo_inferior and
+    momentum_medio < 0
+
+onda4_baixa =
+    topo_inferior and
+    tendencia_baixa and
+    close < ema21
+
+onda5_baixa =
+    fundo_inferior and
+    momentum_curto < 0 and
+    momentum_curto > momentum_curto[1]
+
+-- Ondas corretivas A / B / C
+ondaA_alta =
+    topo_pivo and
+    tendencia_baixa and
+    momentum_curto < 0
+
+ondaB_alta =
+    fundo_pivo and
+    tendencia_baixa and
+    close > close[3]
+
+ondaC_alta =
+    fundo_pivo and
+    momentum_curto < 0 and
+    close < ema21
+
+ondaA_baixa =
+    fundo_pivo and
+    tendencia_alta and
+    momentum_curto > 0
+
+ondaB_baixa =
+    topo_pivo and
+    tendencia_alta and
+    close < close[3]
+
+ondaC_baixa =
+    topo_pivo and
+    momentum_curto > 0 and
+    close > ema21
+
+-- =====================================================
+-- 10. MARCACAO DAS ONDAS
+-- =====================================================
+
+if mostrar_ondas then
+
+    plot_shape(
+        onda1_alta,
+        "ONDA 1 ALTA",
+        shape_style.triangleup,
+        shape_size.small,
+        cor_onda_alta,
+        shape_location.belowbar,
+        -2,
+        "1"
+    )
+
+    plot_shape(
+        onda2_alta,
+        "ONDA 2 ALTA",
+        shape_style.triangledown,
+        shape_size.small,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "2"
+    )
+
+    plot_shape(
+        onda3_alta,
+        "ONDA 3 ALTA",
+        shape_style.triangleup,
+        shape_size.small,
+        cor_onda_alta,
+        shape_location.belowbar,
+        -2,
+        "3"
+    )
+
+    plot_shape(
+        onda4_alta,
+        "ONDA 4 ALTA",
+        shape_style.triangledown,
+        shape_size.small,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "4"
+    )
+
+    plot_shape(
+        onda5_alta,
+        "ONDA 5 ALTA",
+        shape_style.triangleup,
+        shape_size.small,
+        cor_onda_alta,
+        shape_location.belowbar,
+        -2,
+        "5"
+    )
+
+    plot_shape(
+        onda1_baixa,
+        "ONDA 1 BAIXA",
+        shape_style.triangledown,
+        shape_size.small,
+        cor_onda_baixa,
+        shape_location.abovebar,
+        -2,
+        "1"
+    )
+
+    plot_shape(
+        onda2_baixa,
+        "ONDA 2 BAIXA",
+        shape_style.triangleup,
+        shape_size.small,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "2"
+    )
+
+    plot_shape(
+        onda3_baixa,
+        "ONDA 3 BAIXA",
+        shape_style.triangledown,
+        shape_size.small,
+        cor_onda_baixa,
+        shape_location.abovebar,
+        -2,
+        "3"
+    )
+
+    plot_shape(
+        onda4_baixa,
+        "ONDA 4 BAIXA",
+        shape_style.triangleup,
+        shape_size.small,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "4"
+    )
+
+    plot_shape(
+        onda5_baixa,
+        "ONDA 5 BAIXA",
+        shape_style.triangledown,
+        shape_size.small,
+        cor_onda_baixa,
+        shape_location.abovebar,
+        -2,
+        "5"
+    )
+
+    plot_shape(
+        ondaA_alta or ondaA_baixa,
+        "ONDA A",
+        shape_style.square,
+        shape_size.small,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "A"
+    )
+
+    plot_shape(
+        ondaB_alta or ondaB_baixa,
+        "ONDA B",
+        shape_style.square,
+        shape_size.small,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "B"
+    )
+
+    plot_shape(
+        ondaC_alta or ondaC_baixa,
+        "ONDA C",
+        shape_style.square,
+        shape_size.small,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "C"
+    )
+
+end
+
+-- =====================================================
+-- 11. PONTUACAO DE COMPRA
+-- =====================================================
+
+pontos_compra = 0
+
+if tendencia_alta then
+    pontos_compra = pontos_compra + 1
+end
+
+if mom_compra then
+    pontos_compra = pontos_compra + 1
+end
+
+if micro_compra then
+    pontos_compra = pontos_compra + 1
+end
+
+if candle_forte_compra then
+    pontos_compra = pontos_compra + 1
+end
+
+if rompimento_alta or rejeicao_suporte then
+    pontos_compra = pontos_compra + 1
+end
+
+if fibo_compra then
+    pontos_compra = pontos_compra + 1
+end
+
+if onda1_alta or onda2_alta or onda3_alta or onda4_alta then
+    pontos_compra = pontos_compra + 1
+end
+
+if aceleracao_compra then
+    pontos_compra = pontos_compra + 1
+end
+
+-- =====================================================
+-- 12. PONTUACAO DE VENDA
+-- =====================================================
+
+pontos_venda = 0
+
+if tendencia_baixa then
+    pontos_venda = pontos_venda + 1
+end
+
+if mom_venda then
+    pontos_venda = pontos_venda + 1
+end
+
+if micro_venda then
+    pontos_venda = pontos_venda + 1
+end
+
+if candle_forte_venda then
+    pontos_venda = pontos_venda + 1
+end
+
+if rompimento_baixa or rejeicao_resistencia then
+    pontos_venda = pontos_venda + 1
+end
+
+if fibo_venda then
+    pontos_venda = pontos_venda + 1
+end
+
+if onda1_baixa or onda2_baixa or onda3_baixa or onda4_baixa then
+    pontos_venda = pontos_venda + 1
+end
+
+if aceleracao_venda then
+    pontos_venda = pontos_venda + 1
+end
+
+-- =====================================================
+-- 13. FILTRO ADAPTATIVO
+-- =====================================================
+
+forca_compradora =
+    pontos_compra >= pontuacao_minima and
+    pontos_compra > pontos_venda
+
+forca_vendedora =
+    pontos_venda >= pontuacao_minima and
+    pontos_venda > pontos_compra
+
+-- Evita sinal quando o movimento esta sem direcao
+mercado_lateral =
+    abs(ema9 - ema21) < abs(close - close[5]) * 0.05 and
+    pontos_compra == pontos_venda
+
+-- =====================================================
+-- 14. CONFIRMACAO FINAL DE COMPRA
+-- =====================================================
+
+confirmacao_compra =
+    forca_compradora and
+    candle_alta and
+    close > ema9 and
+    not mercado_lateral
+
+-- =====================================================
+-- 15. CONFIRMACAO FINAL DE VENDA
+-- =====================================================
+
+confirmacao_venda =
+    forca_vendedora and
+    candle_baixa and
+    close < ema9 and
+    not mercado_lateral
+
+-- =====================================================
+-- 16. SINAIS DE ENTRADA
+-- =====================================================
+
+sinal_compra =
+    confirmacao_compra and
+    (rompimento_alta or rejeicao_suporte or
+    cruzamento_alta or onda3_alta or onda5_alta or
+    (fibo_compra and micro_compra))
+
+sinal_venda =
+    confirmacao_venda and
+    (rompimento_baixa or rejeicao_resistencia or
+    cruzamento_baixa or onda3_baixa or onda5_baixa or
+    (fibo_venda and micro_venda))
+
+-- =====================================================
+-- 17. SETAS HISTORICAS COMPRA E VENDA
+-- =====================================================
+
+if mostrar_sinais then
+
+    plot_shape(
+        sinal_compra,
+        "COMPRA MASTER",
+        shape_style.triangleup,
+        shape_size.large,
+        cor_compra,
+        shape_location.belowbar,
+        0,
+        "COMPRA"
+    )
+
+    plot_shape(
+        sinal_venda,
+        "VENDA MASTER",
+        shape_style.triangledown,
+        shape_size.large,
+        cor_venda,
+        shape_location.abovebar,
+        0,
+        "VENDA"
+    )
+
+end
