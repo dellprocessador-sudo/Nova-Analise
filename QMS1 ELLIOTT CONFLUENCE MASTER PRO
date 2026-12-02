@@ -1,0 +1,1007 @@
+
+instrument {
+    name = "QMS ELLIOTT CONFLUENCE MASTER PRO",
+    short_name = "QMS ELLIOTT MASTER",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- =====================================================
+-- 1. CONFIGURACOES
+-- =====================================================
+
+input_group {
+    "ONDAS DE ELLIOTT",
+
+    periodo_onda = input {
+        default = 3,
+        type = input.integer,
+        min = 2,
+        max = 10
+    },
+
+    mostrar_numeros = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_letras = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_ondas_alta = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_ondas_baixa = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "MICROESTRUTURA ADAPTATIVA",
+
+    micro_curta = input {
+        default = 3,
+        type = input.integer,
+        min = 2,
+        max = 5
+    },
+
+    micro_media = input {
+        default = 5,
+        type = input.integer,
+        min = 3,
+        max = 10
+    },
+
+    micro_longa = input {
+        default = 10,
+        type = input.integer,
+        min = 5,
+        max = 20
+    },
+
+    fator_lateral = input {
+        default = 12,
+        type = input.integer,
+        min = 5,
+        max = 30
+    }
+}
+
+input_group {
+    "TENDENCIA E MOMENTUM",
+
+    ema_rapida = input {
+        default = 9,
+        type = input.integer,
+        min = 3,
+        max = 30
+    },
+
+    ema_lenta = input {
+        default = 21,
+        type = input.integer,
+        min = 5,
+        max = 60
+    },
+
+    periodo_momentum = input {
+        default = 3,
+        type = input.integer,
+        min = 1,
+        max = 10
+    }
+}
+
+input_group {
+    "SUPORTE E RESISTENCIA",
+
+    periodo_sr = input {
+        default = 20,
+        type = input.integer,
+        min = 5,
+        max = 200
+    },
+
+    mostrar_sr = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "FIBONACCI",
+
+    periodo_fibo = input {
+        default = 20,
+        type = input.integer,
+        min = 5,
+        max = 200
+    },
+
+    mostrar_fibo = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "FILTRO DE FORCA",
+
+    fator_corpo = input {
+        default = 35,
+        type = input.integer,
+        min = 15,
+        max = 70
+    },
+
+    filtrar_volatilidade = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "SINAIS",
+
+    mostrar_call = input {
+        default = true,
+        type = input.boolean
+    },
+
+    mostrar_put = input {
+        default = true,
+        type = input.boolean
+    }
+}
+
+input_group {
+    "CORES",
+
+    cor_call = input {
+        default = "#2196FF",
+        type = input.color
+    },
+
+    cor_put = input {
+        default = "#A020F0",
+        type = input.color
+    },
+
+    cor_onda = input {
+        default = "#00E676",
+        type = input.color
+    },
+
+    cor_correcao = input {
+        default = "#FFD700",
+        type = input.color
+    },
+
+    cor_suporte = input {
+        default = "#2196FF",
+        type = input.color
+    },
+
+    cor_resistencia = input {
+        default = "#A020F0",
+        type = input.color
+    },
+
+    cor_fibo = input {
+        default = "#FFD700",
+        type = input.color
+    }
+}
+
+-- =====================================================
+-- 2. TENDENCIA PRINCIPAL
+-- =====================================================
+
+media_rapida = ema(close, ema_rapida)
+media_lenta = ema(close, ema_lenta)
+
+range_candle = high - low
+range_medio = sma(high - low, 14)
+
+distancia_medias = media_rapida - media_lenta
+
+tendencia_alta =
+    media_rapida > media_lenta
+
+tendencia_baixa =
+    media_rapida < media_lenta
+
+momentum_alta =
+    close > close[periodo_momentum]
+
+momentum_baixa =
+    close < close[periodo_momentum]
+
+mercado_lateral =
+    distancia_medias <= range_medio * (fator_lateral / 100) and
+    distancia_medias >= -range_medio * (fator_lateral / 100)
+
+-- =====================================================
+-- 3. MICROESTRUTURA DE 3 CANDLES
+-- =====================================================
+
+micro3_alta =
+    close > close[micro_curta] and
+    highest(high, micro_curta) >
+    highest(high[micro_curta], micro_curta)
+
+micro3_baixa =
+    close < close[micro_curta] and
+    lowest(low, micro_curta) <
+    lowest(low[micro_curta], micro_curta)
+
+-- =====================================================
+-- 4. MICROESTRUTURA DE 5 CANDLES
+-- =====================================================
+
+topo_micro5 =
+    highest(high, micro_media)
+
+topo_anterior5 =
+    highest(high[micro_media], micro_media)
+
+fundo_micro5 =
+    lowest(low, micro_media)
+
+fundo_anterior5 =
+    lowest(low[micro_media], micro_media)
+
+micro5_alta =
+    topo_micro5 > topo_anterior5 and
+    fundo_micro5 > fundo_anterior5
+
+micro5_baixa =
+    topo_micro5 < topo_anterior5 and
+    fundo_micro5 < fundo_anterior5
+
+-- =====================================================
+-- 5. MICROESTRUTURA DE 10 CANDLES
+-- =====================================================
+
+topo_micro10 =
+    highest(high, micro_longa)
+
+topo_anterior10 =
+    highest(high[micro_longa], micro_longa)
+
+fundo_micro10 =
+    lowest(low, micro_longa)
+
+fundo_anterior10 =
+    lowest(low[micro_longa], micro_longa)
+
+micro10_alta =
+    topo_micro10 > topo_anterior10 and
+    fundo_micro10 > fundo_anterior10
+
+micro10_baixa =
+    topo_micro10 < topo_anterior10 and
+    fundo_micro10 < fundo_anterior10
+
+-- =====================================================
+-- 6. CONFLUENCIA DAS MICROS
+-- =====================================================
+
+micro_alta_forte =
+    micro3_alta and
+    micro5_alta and
+    micro10_alta
+
+micro_baixa_forte =
+    micro3_baixa and
+    micro5_baixa and
+    micro10_baixa
+
+micro_alta_media =
+    (micro3_alta and micro5_alta) or
+    (micro5_alta and micro10_alta) or
+    (micro3_alta and micro10_alta)
+
+micro_baixa_media =
+    (micro3_baixa and micro5_baixa) or
+    (micro5_baixa and micro10_baixa) or
+    (micro3_baixa and micro10_baixa)
+
+micro_alta_ok =
+    (mercado_lateral and micro_alta_forte) or
+    (not mercado_lateral and micro_alta_media)
+
+micro_baixa_ok =
+    (mercado_lateral and micro_baixa_forte) or
+    (not mercado_lateral and micro_baixa_media)
+
+bloqueio_call =
+    micro5_baixa and micro10_baixa
+
+bloqueio_put =
+    micro5_alta and micro10_alta
+
+-- =====================================================
+-- 7. FORCA DOS CANDLES
+-- =====================================================
+
+corpo = close - open
+
+corpo_alta =
+    close > open and
+    corpo > range_candle * (fator_corpo / 100)
+
+corpo_baixa =
+    close < open and
+    -corpo > range_candle * (fator_corpo / 100)
+
+fechamento_alta =
+    close > low + range_candle * 0.70
+
+fechamento_baixa =
+    close < low + range_candle * 0.30
+
+candle_forte_alta =
+    corpo_alta and fechamento_alta
+
+candle_forte_baixa =
+    corpo_baixa and fechamento_baixa
+
+volatilidade_normal =
+    range_candle > range_medio * 0.45 and
+    range_candle < range_medio * 2.80
+
+volatilidade_ok =
+    (not filtrar_volatilidade) or
+    volatilidade_normal
+
+-- =====================================================
+-- 8. SUPORTE E RESISTENCIA
+-- =====================================================
+
+suporte =
+    lowest(low[1], periodo_sr)
+
+resistencia =
+    highest(high[1], periodo_sr)
+
+nivel_valido =
+    suporte < resistencia
+
+plot(
+    iff(mostrar_sr and nivel_valido, suporte, na),
+    "SUPORTE MASTER",
+    cor_suporte,
+    2
+)
+
+plot(
+    iff(mostrar_sr and nivel_valido, resistencia, na),
+    "RESISTENCIA MASTER",
+    cor_resistencia,
+    2
+)
+
+-- =====================================================
+-- 9. ROMPIMENTOS
+-- =====================================================
+
+resistencia_romp =
+    highest(high[1], 10)
+
+suporte_romp =
+    lowest(low[1], 10)
+
+rompimento_alta =
+    close > resistencia_romp and
+    close[1] <= resistencia_romp[1]
+
+rompimento_baixa =
+    close < suporte_romp and
+    close[1] >= suporte_romp[1]
+
+rompimento_alta_forte =
+    rompimento_alta and
+    candle_forte_alta and
+    volatilidade_ok
+
+rompimento_baixa_forte =
+    rompimento_baixa and
+    candle_forte_baixa and
+    volatilidade_ok
+
+-- =====================================================
+-- 10. FIBONACCI
+-- =====================================================
+
+topo_fibo =
+    highest(high[1], periodo_fibo)
+
+fundo_fibo =
+    lowest(low[1], periodo_fibo)
+
+amplitude =
+    topo_fibo - fundo_fibo
+
+fibo_valido =
+    amplitude > 0
+
+direcao_fibo_alta =
+    close > close[periodo_fibo]
+
+direcao_fibo_baixa =
+    close < close[periodo_fibo]
+
+ret38_alta =
+    topo_fibo - amplitude * 0.382
+
+ret50_alta =
+    topo_fibo - amplitude * 0.500
+
+ret61_alta =
+    topo_fibo - amplitude * 0.618
+
+ret78_alta =
+    topo_fibo - amplitude * 0.786
+
+ret38_baixa =
+    fundo_fibo + amplitude * 0.382
+
+ret50_baixa =
+    fundo_fibo + amplitude * 0.500
+
+ret61_baixa =
+    fundo_fibo + amplitude * 0.618
+
+ret78_baixa =
+    fundo_fibo + amplitude * 0.786
+
+ret38 =
+    iff(direcao_fibo_alta, ret38_alta, ret38_baixa)
+
+ret50 =
+    iff(direcao_fibo_alta, ret50_alta, ret50_baixa)
+
+ret61 =
+    iff(direcao_fibo_alta, ret61_alta, ret61_baixa)
+
+ret78 =
+    iff(direcao_fibo_alta, ret78_alta, ret78_baixa)
+
+tocou38 =
+    (direcao_fibo_alta and low <= ret38) or
+    (direcao_fibo_baixa and high >= ret38)
+
+tocou50 =
+    (direcao_fibo_alta and low <= ret50) or
+    (direcao_fibo_baixa and high >= ret50)
+
+tocou61 =
+    (direcao_fibo_alta and low <= ret61) or
+    (direcao_fibo_baixa and high >= ret61)
+
+tocou78 =
+    (direcao_fibo_alta and low <= ret78) or
+    (direcao_fibo_baixa and high >= ret78)
+
+zona_fibo_alta =
+    direcao_fibo_alta and
+    (tocou38 or tocou50 or tocou61 or tocou78)
+
+zona_fibo_baixa =
+    direcao_fibo_baixa and
+    (tocou38 or tocou50 or tocou61 or tocou78)
+
+plot(
+    iff(mostrar_fibo and fibo_valido, ret38, na),
+    "FIBO 38.2",
+    cor_fibo,
+    1
+)
+
+plot(
+    iff(mostrar_fibo and fibo_valido, ret50, na),
+    "FIBO 50",
+    "#FF8C00",
+    1
+)
+
+plot(
+    iff(mostrar_fibo and fibo_valido, ret61, na),
+    "FIBO 61.8",
+    "#A020F0",
+    1
+)
+
+plot(
+    iff(mostrar_fibo and fibo_valido, ret78, na),
+    "FIBO 78.6",
+    "#00BFA5",
+    1
+)
+
+-- =====================================================
+-- 11. PIVOS DE ELLIOTT
+-- =====================================================
+
+topo_esquerda =
+    high[2] > highest(high[3], periodo_onda)
+
+topo_direita =
+    high[2] >= high[1] and
+    high[2] >= high
+
+fundo_esquerda =
+    low[2] < lowest(low[3], periodo_onda)
+
+fundo_direita =
+    low[2] <= low[1] and
+    low[2] <= low
+
+pivot_topo =
+    topo_esquerda and topo_direita
+
+pivot_fundo =
+    fundo_esquerda and fundo_direita
+
+-- =====================================================
+-- 12. ESTRUTURA DAS ONDAS
+-- =====================================================
+
+maximo_anterior =
+    highest(high[3], periodo_onda * 2)
+
+minimo_anterior =
+    lowest(low[3], periodo_onda * 2)
+
+maximo_amplo =
+    highest(high[3], periodo_onda * 3)
+
+minimo_amplo =
+    lowest(low[3], periodo_onda * 3)
+
+topo_rompido =
+    high[2] > maximo_anterior
+
+fundo_rompido =
+    low[2] < minimo_anterior
+
+topo_extremo =
+    high[2] > maximo_amplo
+
+fundo_extremo =
+    low[2] < minimo_amplo
+
+-- =====================================================
+-- 13. ONDAS IMPULSIVAS DE ALTA
+-- =====================================================
+
+onda1_alta =
+    pivot_topo and
+    close[2] > open[2] and
+    topo_rompido and
+    not topo_extremo
+
+onda3_alta =
+    pivot_topo and
+    topo_extremo and
+    close[2] > open[2]
+
+onda5_alta =
+    pivot_topo and
+    topo_extremo and
+    close[2] <= open[2]
+
+onda2_alta =
+    pivot_fundo and
+    low[2] > minimo_anterior and
+    close[2] < open[2]
+
+onda4_alta =
+    pivot_fundo and
+    low[2] > minimo_amplo and
+    low[2] <= minimo_anterior and
+    close[2] < open[2]
+
+-- =====================================================
+-- 14. ONDAS IMPULSIVAS DE BAIXA
+-- =====================================================
+
+onda1_baixa =
+    pivot_fundo and
+    close[2] < open[2] and
+    fundo_rompido and
+    not fundo_extremo
+
+onda3_baixa =
+    pivot_fundo and
+    fundo_extremo and
+    close[2] < open[2]
+
+onda5_baixa =
+    pivot_fundo and
+    fundo_extremo and
+    close[2] >= open[2]
+
+onda2_baixa =
+    pivot_topo and
+    high[2] < maximo_anterior and
+    close[2] > open[2]
+
+onda4_baixa =
+    pivot_topo and
+    high[2] < maximo_amplo and
+    high[2] >= maximo_anterior and
+    close[2] > open[2]
+
+-- =====================================================
+-- 15. ONDAS CORRETIVAS A B C
+-- =====================================================
+
+ondaA_alta =
+    pivot_fundo and
+    close[2] < open[2] and
+    fundo_rompido
+
+ondaB_alta =
+    pivot_topo and
+    close[2] > open[2] and
+    not topo_rompido
+
+ondaC_alta =
+    pivot_fundo and
+    close[2] < open[2] and
+    fundo_extremo
+
+ondaA_baixa =
+    pivot_topo and
+    close[2] > open[2] and
+    topo_rompido
+
+ondaB_baixa =
+    pivot_fundo and
+    close[2] < open[2] and
+    not fundo_rompido
+
+ondaC_baixa =
+    pivot_topo and
+    close[2] > open[2] and
+    topo_extremo
+
+-- =====================================================
+-- 16. MARCACAO DAS ONDAS DE ALTA
+-- =====================================================
+
+if mostrar_numeros and mostrar_ondas_alta then
+
+    plot_shape(
+        onda1_alta,
+        "ELLIOTT 1 ALTA",
+        shape_style.square,
+        shape_size.small,
+        cor_onda,
+        shape_location.abovebar,
+        -2,
+        "1"
+    )
+
+    plot_shape(
+        onda2_alta,
+        "ELLIOTT 2 ALTA",
+        shape_style.square,
+        shape_size.small,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "2"
+    )
+
+    plot_shape(
+        onda3_alta,
+        "ELLIOTT 3 ALTA",
+        shape_style.square,
+        shape_size.small,
+        cor_onda,
+        shape_location.abovebar,
+        -2,
+        "3"
+    )
+
+    plot_shape(
+        onda4_alta,
+        "ELLIOTT 4 ALTA",
+        shape_style.square,
+        shape_size.small,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "4"
+    )
+
+    plot_shape(
+        onda5_alta,
+        "ELLIOTT 5 ALTA",
+        shape_style.square,
+        shape_size.small,
+        cor_onda,
+        shape_location.abovebar,
+        -2,
+        "5"
+    )
+
+end
+
+-- =====================================================
+-- 17. MARCACAO DAS ONDAS DE BAIXA
+-- =====================================================
+
+if mostrar_numeros and mostrar_ondas_baixa then
+
+    plot_shape(
+        onda1_baixa,
+        "ELLIOTT 1 BAIXA",
+        shape_style.square,
+        shape_size.small,
+        cor_baixa,
+        shape_location.belowbar,
+        -2,
+        "1"
+    )
+
+    plot_shape(
+        onda2_baixa,
+        "ELLIOTT 2 BAIXA",
+        shape_style.square,
+        shape_size.small,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "2"
+    )
+
+    plot_shape(
+        onda3_baixa,
+        "ELLIOTT 3 BAIXA",
+        shape_style.square,
+        shape_size.small,
+        cor_baixa,
+        shape_location.belowbar,
+        -2,
+        "3"
+    )
+
+    plot_shape(
+        onda4_baixa,
+        "ELLIOTT 4 BAIXA",
+        shape_style.square,
+        shape_size.small,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "4"
+    )
+
+    plot_shape(
+        onda5_baixa,
+        "ELLIOTT 5 BAIXA",
+        shape_style.square,
+        shape_size.small,
+        cor_baixa,
+        shape_location.belowbar,
+        -2,
+        "5"
+    )
+
+end
+
+-- =====================================================
+-- 18. MARCACAO DAS CORRECOES A B C
+-- =====================================================
+
+if mostrar_letras and mostrar_ondas_alta then
+
+    plot_shape(
+        ondaA_alta,
+        "ELLIOTT A ALTA",
+        shape_style.triangledown,
+        shape_size.small,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "A"
+    )
+
+    plot_shape(
+        ondaB_alta,
+        "ELLIOTT B ALTA",
+        shape_style.triangleup,
+        shape_size.small,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "B"
+    )
+
+    plot_shape(
+        ondaC_alta,
+        "ELLIOTT C ALTA",
+        shape_style.triangledown,
+        shape_size.small,
+        cor_put,
+        shape_location.abovebar,
+        -2,
+        "C"
+    )
+
+end
+
+if mostrar_letras and mostrar_ondas_baixa then
+
+    plot_shape(
+        ondaA_baixa,
+        "ELLIOTT A BAIXA",
+        shape_style.triangleup,
+        shape_size.small,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "A"
+    )
+
+    plot_shape(
+        ondaB_baixa,
+        "ELLIOTT B BAIXA",
+        shape_style.triangledown,
+        shape_size.small,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "B"
+    )
+
+    plot_shape(
+        ondaC_baixa,
+        "ELLIOTT C BAIXA",
+        shape_style.triangleup,
+        shape_size.small,
+        cor_put,
+        shape_location.belowbar,
+        -2,
+        "C"
+    )
+
+end
+
+-- =====================================================
+-- 19. RETOMADA DAS MEDIAS
+-- =====================================================
+
+retomada_alta =
+    close > media_rapida and
+    close[1] <= media_rapida[1]
+
+retomada_baixa =
+    close < media_rapida and
+    close[1] >= media_rapida[1]
+
+retomada_alta_valida =
+    retomada_alta and candle_forte_alta
+
+retomada_baixa_valida =
+    retomada_baixa and candle_forte_baixa
+
+-- =====================================================
+-- 20. CONFLUENCIA MASTER DE ALTA
+-- =====================================================
+
+base_call =
+    tendencia_alta and
+    momentum_alta and
+    micro_alta_ok and
+    not bloqueio_call and
+    volatilidade_ok and
+    candle_forte_alta
+
+gatilho_call =
+    rompimento_alta_forte or
+    retomada_alta_valida or
+    zona_fibo_alta
+
+condicao_call =
+    base_call and
+    gatilho_call and
+    (
+        rompimento_alta_forte or
+        retomada_alta_valida or
+        (zona_fibo_alta and close > close[1])
+    ) and
+    close > suporte
+
+-- =====================================================
+-- 21. CONFLUENCIA MASTER DE BAIXA
+-- =====================================================
+
+base_put =
+    tendencia_baixa and
+    momentum_baixa and
+    micro_baixa_ok and
+    not bloqueio_put and
+    volatilidade_ok and
+    candle_forte_baixa
+
+gatilho_put =
+    rompimento_baixa_forte or
+    retomada_baixa_valida or
+    zona_fibo_baixa
+
+condicao_put =
+    base_put and
+    gatilho_put and
+    (
+        rompimento_baixa_forte or
+        retomada_baixa_valida or
+        (zona_fibo_baixa and close < close[1])
+    ) and
+    close < resistencia
+
+-- =====================================================
+-- 22. BLOQUEIO DE CONFLITOS E REPETICOES
+-- =====================================================
+
+sinal_call_bruto =
+    condicao_call and
+    not condicao_put
+
+sinal_put_bruto =
+    condicao_put and
+    not condicao_call
+
+sinal_call =
+    sinal_call_bruto and
+    not sinal_call_bruto[1]
+
+sinal_put =
+    sinal_put_bruto and
+    not sinal_put_bruto[1]
+
+-- =====================================================
+-- 23. SETAS FINAIS
+-- =====================================================
+
+plot_shape(
+    mostrar_call and sinal_call,
+    "QMS ELLIOTT CALL MASTER",
+    shape_style.triangleup,
+    shape_size.large,
+    cor_call,
+    shape_location.belowbar
+)
+
+plot_shape(
+    mostrar_put and sinal_put,
+    "QMS ELLIOTT PUT MASTER",
+    shape_style.triangledown,
+    shape_size.large,
+    cor_put,
+    shape_location.abovebar
+)
+
+-- =====================================================
+-- FIM
+-- =====================================================
+-- QMS ELLIOTT CONFLUENCE MASTER PRO
+-- TIMEFRAME: 30 SEGUNDOS
+-- ELLIOTT: ONDAS 1 2 3 4 5 A B C
+-- MICROESTRUTURA: 3 / 5 / 10
+-- SUPORTE E RESISTENCIA
+-- FIBONACCI
+-- FILTRAGEM ADAPTATIVA
+-- SOMENTE LEITURA
+-- SEM ENVIO DE ORDENS
+-- SEM CANDLES SINTETICOS
