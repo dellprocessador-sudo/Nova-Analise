@@ -1,0 +1,403 @@
+
+instrument {
+    name = "QMS ELLIOTT WAVE MASTER V4",
+    short_name = "QMS ELLIOTT V4",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- ==========================================
+-- CONFIGURACOES
+-- ==========================================
+
+input_group {
+    "DETECCAO DAS ONDAS",
+
+    periodo = input(3, "Sensibilidade dos pivots", input.integer, 2, 10),
+
+    mostrar_numeros = input(true, "Ondas 1 a 5"),
+
+    mostrar_letras = input(true, "Ondas A B C"),
+
+    mostrar_alta = input(true, "Estrutura de alta"),
+
+    mostrar_baixa = input(true, "Estrutura de baixa")
+}
+
+input_group {
+    "VISUAL",
+
+    tamanho = input(2, "Tamanho das marcacoes", input.integer, 1, 3)
+}
+
+-- ==========================================
+-- 1. DETECCAO DE PIVOS
+-- ==========================================
+
+topo_esquerda =
+    high[2] > highest(high[3], periodo)
+
+topo_direita =
+    high[2] >= high[1] and
+    high[2] >= high
+
+fundo_esquerda =
+    low[2] < lowest(low[3], periodo)
+
+fundo_direita =
+    low[2] <= low[1] and
+    low[2] <= low
+
+pivot_topo =
+    topo_esquerda and topo_direita
+
+pivot_fundo =
+    fundo_esquerda and fundo_direita
+
+-- ==========================================
+-- 2. ESTRUTURA DOS MOVIMENTOS
+-- ==========================================
+
+maximo_anterior =
+    highest(high[3], periodo * 2)
+
+minimo_anterior =
+    lowest(low[3], periodo * 2)
+
+maximo_amplo =
+    highest(high[3], periodo * 3)
+
+minimo_amplo =
+    lowest(low[3], periodo * 3)
+
+topo_rompido =
+    high[2] > maximo_anterior
+
+fundo_rompido =
+    low[2] < minimo_anterior
+
+topo_extremo =
+    high[2] > maximo_amplo
+
+fundo_extremo =
+    low[2] < minimo_amplo
+
+-- ==========================================
+-- 3. ONDAS IMPULSIVAS DE ALTA
+-- ==========================================
+
+onda1_alta =
+    pivot_topo and
+    close[2] > open[2] and
+    topo_rompido and
+    not topo_extremo
+
+onda3_alta =
+    pivot_topo and
+    topo_extremo and
+    close[2] > open[2]
+
+onda5_alta =
+    pivot_topo and
+    topo_extremo and
+    close[2] <= open[2]
+
+onda2_alta =
+    pivot_fundo and
+    low[2] > minimo_anterior and
+    close[2] < open[2]
+
+onda4_alta =
+    pivot_fundo and
+    low[2] > minimo_amplo and
+    low[2] <= minimo_anterior and
+    close[2] < open[2]
+
+-- ==========================================
+-- 4. ONDAS IMPULSIVAS DE BAIXA
+-- ==========================================
+
+onda1_baixa =
+    pivot_fundo and
+    close[2] < open[2] and
+    fundo_rompido and
+    not fundo_extremo
+
+onda3_baixa =
+    pivot_fundo and
+    fundo_extremo and
+    close[2] < open[2]
+
+onda5_baixa =
+    pivot_fundo and
+    fundo_extremo and
+    close[2] >= open[2]
+
+onda2_baixa =
+    pivot_topo and
+    high[2] < maximo_anterior and
+    close[2] > open[2]
+
+onda4_baixa =
+    pivot_topo and
+    high[2] < maximo_amplo and
+    high[2] >= maximo_anterior and
+    close[2] > open[2]
+
+-- ==========================================
+-- 5. ONDAS CORRETIVAS A B C
+-- ==========================================
+
+-- Correcao depois de movimento de alta
+
+ondaA_alta =
+    pivot_fundo and
+    close[2] < open[2] and
+    fundo_rompido
+
+ondaB_alta =
+    pivot_topo and
+    close[2] > open[2] and
+    not topo_rompido
+
+ondaC_alta =
+    pivot_fundo and
+    close[2] < open[2] and
+    fundo_extremo
+
+-- Correcao depois de movimento de baixa
+
+ondaA_baixa =
+    pivot_topo and
+    close[2] > open[2] and
+    topo_rompido
+
+ondaB_baixa =
+    pivot_fundo and
+    close[2] < open[2] and
+    not fundo_rompido
+
+ondaC_baixa =
+    pivot_topo and
+    close[2] > open[2] and
+    topo_extremo
+
+-- ==========================================
+-- 6. CORES E TAMANHOS
+-- ==========================================
+
+cor_alta = "#00E676"
+cor_baixa = "#FF3030"
+cor_correcao = "#FFD54F"
+
+-- ==========================================
+-- 7. ONDAS DE ALTA
+-- ==========================================
+
+if mostrar_numeros and mostrar_alta then
+
+    plot_shape(
+        onda1_alta,
+        "ONDA 1",
+        shape_style.square,
+        tamanho,
+        cor_alta,
+        shape_location.abovebar,
+        -2,
+        "1"
+    )
+
+    plot_shape(
+        onda2_alta,
+        "ONDA 2",
+        shape_style.square,
+        tamanho,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "2"
+    )
+
+    plot_shape(
+        onda3_alta,
+        "ONDA 3",
+        shape_style.square,
+        tamanho,
+        cor_alta,
+        shape_location.abovebar,
+        -2,
+        "3"
+    )
+
+    plot_shape(
+        onda4_alta,
+        "ONDA 4",
+        shape_style.square,
+        tamanho,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "4"
+    )
+
+    plot_shape(
+        onda5_alta,
+        "ONDA 5",
+        shape_style.square,
+        tamanho,
+        cor_alta,
+        shape_location.abovebar,
+        -2,
+        "5"
+    )
+
+end
+
+-- ==========================================
+-- 8. ONDAS DE BAIXA
+-- ==========================================
+
+if mostrar_numeros and mostrar_baixa then
+
+    plot_shape(
+        onda1_baixa,
+        "ONDA 1",
+        shape_style.square,
+        tamanho,
+        cor_baixa,
+        shape_location.belowbar,
+        -2,
+        "1"
+    )
+
+    plot_shape(
+        onda2_baixa,
+        "ONDA 2",
+        shape_style.square,
+        tamanho,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "2"
+    )
+
+    plot_shape(
+        onda3_baixa,
+        "ONDA 3",
+        shape_style.square,
+        tamanho,
+        cor_baixa,
+        shape_location.belowbar,
+        -2,
+        "3"
+    )
+
+    plot_shape(
+        onda4_baixa,
+        "ONDA 4",
+        shape_style.square,
+        tamanho,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "4"
+    )
+
+    plot_shape(
+        onda5_baixa,
+        "ONDA 5",
+        shape_style.square,
+        tamanho,
+        cor_baixa,
+        shape_location.belowbar,
+        -2,
+        "5"
+    )
+
+end
+
+-- ==========================================
+-- 9. ONDAS CORRETIVAS DE ALTA
+-- ==========================================
+
+if mostrar_letras and mostrar_alta then
+
+    plot_shape(
+        ondaA_alta,
+        "ONDA A",
+        shape_style.triangledown,
+        tamanho,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "A"
+    )
+
+    plot_shape(
+        ondaB_alta,
+        "ONDA B",
+        shape_style.triangleup,
+        tamanho,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "B"
+    )
+
+    plot_shape(
+        ondaC_alta,
+        "ONDA C",
+        shape_style.triangledown,
+        tamanho,
+        cor_baixa,
+        shape_location.abovebar,
+        -2,
+        "C"
+    )
+
+end
+
+-- ==========================================
+-- 10. ONDAS CORRETIVAS DE BAIXA
+-- ==========================================
+
+if mostrar_letras and mostrar_baixa then
+
+    plot_shape(
+        ondaA_baixa,
+        "ONDA A",
+        shape_style.triangleup,
+        tamanho,
+        cor_correcao,
+        shape_location.belowbar,
+        -2,
+        "A"
+    )
+
+    plot_shape(
+        ondaB_baixa,
+        "ONDA B",
+        shape_style.triangledown,
+        tamanho,
+        cor_correcao,
+        shape_location.abovebar,
+        -2,
+        "B"
+    )
+
+    plot_shape(
+        ondaC_baixa,
+        "ONDA C",
+        shape_style.triangleup,
+        tamanho,
+        cor_baixa,
+        shape_location.belowbar,
+        -2,
+        "C"
+    )
+
+end
+
+-- ==========================================
+-- FIM QMS ELLIOTT WAVE MASTER V4
+-- ==========================================
