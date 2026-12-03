@@ -1,0 +1,332 @@
+
+instrument {
+    name = "QMS MICRO CHANNEL V9 GRID INTELIGENTE",
+    short_name = "QMS GRID V9",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- =====================================
+-- 1. CONFIGURACOES
+-- =====================================
+
+input_group {
+    "CANAL",
+
+    periodo_canal = input(8, "Periodo do canal", input.integer, 3, 30, 1),
+
+    periodo_niveis = input(20, "Periodo suporte/resistencia", input.integer, 5, 60, 1)
+}
+
+input_group {
+    "LATERALIZACAO",
+
+    periodo_lateral = input(5, "Periodo de estabilidade", input.integer, 2, 15, 1),
+
+    limite_lateral = input(65, "Sensibilidade lateral", input.integer, 30, 90, 1)
+}
+
+input_group {
+    "TABULEIRO",
+
+    mostrar_grade = input(true, "Mostrar grade"),
+
+    divisao = input(4, "Quantidade de zonas", input.integer, 2, 8, 1),
+
+    mostrar_centro = input(true, "Mostrar centro")
+}
+
+input_group {
+    "VISUAL",
+
+    mostrar_canal = input(true, "Mostrar canal"),
+
+    mostrar_niveis = input(true, "Mostrar suporte e resistencia"),
+
+    mostrar_sinais = input(true, "Mostrar rompimentos"),
+
+    mostrar_pressao = input(true, "Colorir pressao")
+}
+
+-- =====================================
+-- 2. CANAL DE PRECO
+-- =====================================
+
+topo = highest(high, periodo_canal)
+
+fundo = lowest(low, periodo_canal)
+
+amplitude = topo - fundo
+
+centro = (topo + fundo) / 2
+
+-- =====================================
+-- 3. IDENTIFICACAO LATERAL
+-- =====================================
+
+amplitude_anterior =
+    highest(high[1], periodo_lateral) -
+    lowest(low[1], periodo_lateral)
+
+deslocamento = abs(close - close[periodo_lateral])
+
+lateral =
+    amplitude_anterior > 0 and
+    deslocamento <= amplitude_anterior *
+    (limite_lateral / 100)
+
+-- =====================================
+-- 4. FORCA COMPRADORA E VENDEDORA
+-- =====================================
+
+forca_compra = close > open and close >= close[1]
+
+forca_venda = close < open and close <= close[1]
+
+equilibrio = not forca_compra and not forca_venda
+
+-- =====================================
+-- 5. POSICAO NO TABULEIRO
+-- =====================================
+
+posicao = 0
+
+if amplitude > 0 then
+    posicao = (close - fundo) / amplitude
+end
+
+-- =====================================
+-- 6. ZONAS DO TABULEIRO
+-- =====================================
+
+zona = 0
+
+if posicao < 0.25 then
+    zona = 1
+elseif posicao < 0.50 then
+    zona = 2
+elseif posicao < 0.75 then
+    zona = 3
+else
+    zona = 4
+end
+
+-- =====================================
+-- 7. CORES DINAMICAS
+-- =====================================
+
+cor_grade = "#808080"
+
+if mostrar_pressao then
+
+    if forca_compra then
+        cor_grade = "#00C853"
+    elseif forca_venda then
+        cor_grade = "#FF5252"
+    else
+        cor_grade = "#FFD700"
+    end
+
+end
+
+-- =====================================
+-- 8. CANAL PRINCIPAL
+-- =====================================
+
+if mostrar_canal then
+
+    plot(
+        topo,
+        "TOPO DO CANAL",
+        "#2196FF",
+        2
+    )
+
+    plot(
+        fundo,
+        "FUNDO DO CANAL",
+        "#A020F0",
+        2
+    )
+
+end
+
+-- =====================================
+-- 9. QUADRICULADO INTELIGENTE
+-- =====================================
+
+if mostrar_grade and lateral and amplitude > 0 then
+
+    tamanho_zona = amplitude / divisao
+
+    plot(
+        fundo + tamanho_zona,
+        "GRADE ZONA 1",
+        cor_grade,
+        1
+    )
+
+    if divisao >= 3 then
+
+        plot(
+            fundo + tamanho_zona * 2,
+            "GRADE ZONA 2",
+            cor_grade,
+            1
+        )
+
+    end
+
+    if divisao >= 4 then
+
+        plot(
+            fundo + tamanho_zona * 3,
+            "GRADE ZONA 3",
+            cor_grade,
+            1
+        )
+
+    end
+
+    if divisao >= 5 then
+
+        plot(
+            fundo + tamanho_zona * 4,
+            "GRADE ZONA 4",
+            cor_grade,
+            1
+        )
+
+    end
+
+    if divisao >= 6 then
+
+        plot(
+            fundo + tamanho_zona * 5,
+            "GRADE ZONA 5",
+            cor_grade,
+            1
+        )
+
+    end
+
+    if divisao >= 7 then
+
+        plot(
+            fundo + tamanho_zona * 6,
+            "GRADE ZONA 6",
+            cor_grade,
+            1
+        )
+
+    end
+
+    if divisao >= 8 then
+
+        plot(
+            fundo + tamanho_zona * 7,
+            "GRADE ZONA 7",
+            cor_grade,
+            1
+        )
+
+    end
+
+end
+
+-- =====================================
+-- 10. LINHA CENTRAL
+-- =====================================
+
+if mostrar_centro then
+
+    plot(
+        centro,
+        "EQUILIBRIO",
+        "#FFD700",
+        2
+    )
+
+end
+
+-- =====================================
+-- 11. SUPORTE E RESISTENCIA
+-- =====================================
+
+resistencia = highest(high[1], periodo_niveis)
+
+suporte = lowest(low[1], periodo_niveis)
+
+if mostrar_niveis then
+
+    plot(
+        resistencia,
+        "RESISTENCIA",
+        "#2196FF",
+        2
+    )
+
+    plot(
+        suporte,
+        "SUPORTE",
+        "#A020F0",
+        2
+    )
+
+end
+
+-- =====================================
+-- 12. ROMPIMENTOS
+-- =====================================
+
+rompimento_alta =
+    close > topo[1] and
+    close[1] <= topo[1]
+
+rompimento_baixa =
+    close < fundo[1] and
+    close[1] >= fundo[1]
+
+if mostrar_sinais then
+
+    plot_shape(
+        rompimento_alta,
+        "ROMPIMENTO ALTA",
+        shape_style.triangleup,
+        shape_size.small,
+        "#00C853",
+        shape_location.belowbar
+    )
+
+    plot_shape(
+        rompimento_baixa,
+        "ROMPIMENTO BAIXA",
+        shape_style.triangledown,
+        shape_size.small,
+        "#FF5252",
+        shape_location.abovebar
+    )
+
+end
+
+-- =====================================
+-- 13. PRESSAO DENTRO DO TABULEIRO
+-- =====================================
+
+plot_shape(
+    lateral and forca_compra and zona >= 3,
+    "PRESSAO COMPRADORA",
+    shape_style.triangleup,
+    shape_size.tiny,
+    "#00C853",
+    shape_location.belowbar
+)
+
+plot_shape(
+    lateral and forca_venda and zona <= 2,
+    "PRESSAO VENDEDORA",
+    shape_style.triangledown,
+    shape_size.tiny,
+    "#FF5252",
+    shape_location.abovebar
+)
