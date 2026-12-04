@@ -1,0 +1,158 @@
+
+instrument {
+    name = "QMS MOVEMENT MASTER PRO V4",
+    short_name = "QMS MOVEMENT V4",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- ==========================================
+-- CONFIGURACOES
+-- ==========================================
+
+input_group {
+    "Configuracao do Movimento",
+
+    periodo_curto = input(9, "EMA Curta", input.integer, 2, 50),
+    periodo_longo = input(21, "EMA Longa", input.integer, 5, 100),
+    periodo_mom = input(2, "Momentum", input.integer, 1, 10)
+}
+
+-- ==========================================
+-- CALCULOS
+-- ==========================================
+
+ema_curta = ema(close, periodo_curto)
+ema_longa = ema(close, periodo_longo)
+
+mom = close - close[periodo_mom]
+
+alta = ema_curta > ema_longa
+baixa = ema_curta < ema_longa
+
+-- ==========================================
+-- INICIO HISTORICO
+-- ==========================================
+
+inicio_alta =
+    alta and
+    close > ema_curta and
+    close[1] <= ema_curta[1] and
+    mom > 0
+
+inicio_baixa =
+    baixa and
+    close < ema_curta and
+    close[1] >= ema_curta[1] and
+    mom < 0
+
+-- ==========================================
+-- MEIO HISTORICO
+-- ==========================================
+
+meio_alta =
+    alta and
+    close > ema_curta and
+    mom > 0
+
+meio_baixa =
+    baixa and
+    close < ema_curta and
+    mom < 0
+
+-- ==========================================
+-- FIM HISTORICO
+-- ==========================================
+
+fim_alta =
+    alta and
+    close < ema_curta and
+    close[1] >= ema_curta[1] and
+    mom < mom[1]
+
+fim_baixa =
+    baixa and
+    close > ema_curta and
+    close[1] <= ema_curta[1] and
+    mom > mom[1]
+
+-- ==========================================
+-- MARCACAO DE INICIO
+-- TODAS AS OCORRENCIAS HISTORICAS
+-- ==========================================
+
+plot_shape(
+    inicio_alta,
+    "INICIO ALTA",
+    shape_style.triangleup,
+    shape_size.small,
+    "#2196FF",
+    shape_location.belowbar,
+    0,
+    "INICIO"
+)
+
+plot_shape(
+    inicio_baixa,
+    "INICIO BAIXA",
+    shape_style.triangledown,
+    shape_size.small,
+    "#2196FF",
+    shape_location.abovebar,
+    0,
+    "INICIO"
+)
+
+-- ==========================================
+-- MARCACAO DE MEIO
+-- TODOS OS CANDLES DA PERNADA
+-- ==========================================
+
+plot_shape(
+    meio_alta,
+    "MEIO ALTA",
+    shape_style.circle,
+    shape_size.tiny,
+    "#00C853",
+    shape_location.belowbar,
+    0,
+    ""
+)
+
+plot_shape(
+    meio_baixa,
+    "MEIO BAIXA",
+    shape_style.circle,
+    shape_size.tiny,
+    "#00C853",
+    shape_location.abovebar,
+    0,
+    ""
+)
+
+-- ==========================================
+-- MARCACAO DE FIM
+-- TODAS AS OCORRENCIAS HISTORICAS
+-- ==========================================
+
+plot_shape(
+    fim_alta,
+    "FIM ALTA",
+    shape_style.xcross,
+    shape_size.small,
+    "#FFD700",
+    shape_location.abovebar,
+    0,
+    "FIM"
+)
+
+plot_shape(
+    fim_baixa,
+    "FIM BAIXA",
+    shape_style.xcross,
+    shape_size.small,
+    "#FFD700",
+    shape_location.belowbar,
+    0,
+    "FIM"
+)
