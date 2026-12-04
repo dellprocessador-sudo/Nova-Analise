@@ -1,0 +1,190 @@
+
+instrument {
+    name = "QMS BIG MOVEMENT PREDICTOR PRO",
+    short_name = "QMS BIG MOVE",
+    icon = "indicators:MACD",
+    overlay = false
+}
+
+-- =========================================
+-- CONFIGURACOES
+-- =========================================
+
+input_group {
+    "PERIODOS",
+
+    ema_curta = input(9, "EMA curta", input.integer, 2, 50, 1),
+    ema_longa = input(21, "EMA longa", input.integer, 5, 100, 1),
+    periodo_momentum = input(3, "Momentum", input.integer, 1, 15, 1),
+    periodo_rompimento = input(20, "Rompimento", input.integer, 5, 60, 1)
+}
+
+input_group {
+    "SELETIVIDADE",
+
+    limite = input(65, "Forca do sinal", input.integer, 45, 90, 5)
+}
+
+input_group {
+    "CORES",
+
+    cor_alta = input { default = "#00E676", type = input.color },
+    cor_baixa = input { default = "#FF1744", type = input.color },
+    cor_neutra = input { default = "#808080", type = input.color },
+    cor_limite = input { default = "#FFD740", type = input.color }
+}
+
+-- =========================================
+-- 1. TENDENCIA
+-- =========================================
+
+media_curta = ema(close, ema_curta)
+media_longa = ema(close, ema_longa)
+
+tendencia_alta = media_curta > media_longa
+tendencia_baixa = media_curta < media_longa
+
+preco_alto = close > media_longa
+preco_baixo = close < media_longa
+
+-- =========================================
+-- 2. MOMENTUM
+-- =========================================
+
+momentum_alta = close > close[periodo_momentum]
+momentum_baixa = close < close[periodo_momentum]
+
+-- =========================================
+-- 3. ROMPIMENTOS
+-- =========================================
+
+resistencia = highest(high[1], periodo_rompimento)
+suporte = lowest(low[1], periodo_rompimento)
+
+rompimento_alta = close > resistencia
+rompimento_baixa = close < suporte
+
+-- =========================================
+-- 4. FORCA DOS CANDLES
+-- =========================================
+
+amplitude = high - low
+corpo = abs(close - open)
+
+forca_candle = corpo / (amplitude + 0.000001)
+
+candle_alta = close > open and forca_candle >= 0.45
+candle_baixa = close < open and forca_candle >= 0.45
+
+-- =========================================
+-- 5. PONTUACAO COMPRADORA
+-- =========================================
+
+pontos_alta = 0
+
+if tendencia_alta then
+    pontos_alta = pontos_alta + 30
+end
+
+if preco_alto then
+    pontos_alta = pontos_alta + 20
+end
+
+if momentum_alta then
+    pontos_alta = pontos_alta + 25
+end
+
+if rompimento_alta then
+    pontos_alta = pontos_alta + 15
+end
+
+if candle_alta then
+    pontos_alta = pontos_alta + 10
+end
+
+-- =========================================
+-- 6. PONTUACAO VENDEDORA
+-- =========================================
+
+pontos_baixa = 0
+
+if tendencia_baixa then
+    pontos_baixa = pontos_baixa + 30
+end
+
+if preco_baixo then
+    pontos_baixa = pontos_baixa + 20
+end
+
+if momentum_baixa then
+    pontos_baixa = pontos_baixa + 25
+end
+
+if rompimento_baixa then
+    pontos_baixa = pontos_baixa + 15
+end
+
+if candle_baixa then
+    pontos_baixa = pontos_baixa + 10
+end
+
+-- =========================================
+-- 7. EQUILIBRIO DIRECIONAL
+-- =========================================
+
+forca = pontos_alta - pontos_baixa
+
+cor_forca = cor_neutra
+
+if forca >= limite then
+    cor_forca = cor_alta
+elseif forca <= -limite then
+    cor_forca = cor_baixa
+end
+
+-- =========================================
+-- 8. PREVISAO DE GRANDES MOVIMENTOS
+-- =========================================
+
+grande_alta = forca >= limite
+grande_baixa = forca <= -limite
+
+-- =========================================
+-- 9. PAINEL VISUAL
+-- =========================================
+
+plot(forca, "FORCA DIRECIONAL", cor_forca, 3)
+
+plot(0, "EQUILIBRIO", cor_neutra, 1)
+
+plot(limite, "LIMITE ALTA", cor_limite, 1)
+
+plot(-limite, "LIMITE BAIXA", cor_limite, 1)
+
+-- =========================================
+-- 10. IDENTIFICACAO DOS MOVIMENTOS
+-- =========================================
+
+plot_shape(
+    grande_alta,
+    "GRANDE ALTA",
+    shape_style.triangleup,
+    shape_size.large,
+    cor_alta,
+    shape_location.bottom,
+    0,
+    "ALTA FORTE",
+    cor_alta
+)
+
+plot_shape(
+    grande_baixa,
+    "GRANDE BAIXA",
+    shape_style.triangledown,
+    shape_size.large,
+    cor_baixa,
+    shape_location.top,
+    0,
+    "BAIXA FORTE",
+    cor_baixa
+)
