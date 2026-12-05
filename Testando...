@@ -1,0 +1,293 @@
+
+instrument {
+    name = "QMS MICRO CHANNEL RADAR V9 LONG TARGET PRO",
+    short_name = "QMS LONG V9",
+    icon = "indicators:MA",
+    overlay = false
+}
+
+-- =========================================
+-- 1. CONFIGURACOES
+-- =========================================
+
+input_group {
+    "Canal curto",
+
+    periodo_canal = input(8, "Periodo curto", input.integer, 3, 30, 1),
+
+    periodo_niveis = input(20, "Niveis de rompimento", input.integer, 5, 60, 1)
+}
+
+input_group {
+    "Tendencia longa",
+
+    periodo_tendencia = input(50, "Periodo de tendencia", input.integer, 20, 150, 1),
+
+    periodo_projecao = input(30, "Periodo de projecao", input.integer, 10, 100, 1)
+}
+
+input_group {
+    "Sensibilidade",
+
+    limite_lateral = input(0.15, "Limite lateral (%)", input.double, 0.03, 1.00, 0.01),
+
+    fator_alvo = input(1.5, "Multiplicador do alvo", input.double, 0.5, 4.0, 0.1),
+
+    seletividade = input(5, "Pontuacao minima", input.integer, 3, 8, 1)
+}
+
+input_group {
+    "Visual",
+
+    mostrar_projecoes = input(true, "Mostrar projecoes"),
+
+    mostrar_direcao = input(true, "Mostrar direcao"),
+
+    mostrar_lateral = input(true, "Mostrar lateralizacao")
+}
+
+-- =========================================
+-- 2. CANAL CURTO
+-- =========================================
+
+topo_recente = highest(high[1], periodo_canal)
+topo_antigo = highest(high[periodo_canal], periodo_canal)
+
+fundo_recente = lowest(low[1], periodo_canal)
+fundo_antigo = lowest(low[periodo_canal], periodo_canal)
+
+inclinacao_topo =
+    (topo_recente - topo_antigo) / periodo_canal
+
+inclinacao_fundo =
+    (fundo_recente - fundo_antigo) / periodo_canal
+
+canal_alta =
+    inclinacao_topo > 0 and
+    inclinacao_fundo > 0
+
+canal_baixa =
+    inclinacao_topo < 0 and
+    inclinacao_fundo < 0
+
+-- =========================================
+-- 3. TENDENCIA LONGA
+-- =========================================
+
+media_curta = ema(close, periodo_canal)
+
+media_longa = ema(close, periodo_tendencia)
+
+tendencia_alta =
+    close > media_longa and
+    media_curta > media_longa
+
+tendencia_baixa =
+    close < media_longa and
+    media_curta < media_longa
+
+-- =========================================
+-- 4. GRADIENTE LINEAR
+-- =========================================
+
+gradiente_curto =
+    (close - close[periodo_canal]) /
+    periodo_canal
+
+gradiente_longo =
+    (close - close[periodo_tendencia]) /
+    periodo_tendencia
+
+gradiente_aceleracao =
+    gradiente_curto - gradiente_longo
+
+gradiente_alta =
+    gradiente_curto > 0 and
+    gradiente_longo > 0
+
+gradiente_baixa =
+    gradiente_curto < 0 and
+    gradiente_longo < 0
+
+aceleracao_alta =
+    gradiente_aceleracao > 0
+
+aceleracao_baixa =
+    gradiente_aceleracao < 0
+
+-- =========================================
+-- 5. LATERALIZACAO
+-- =========================================
+
+maior_preco = highest(high, periodo_canal)
+
+menor_preco = lowest(low, periodo_canal)
+
+faixa_percentual =
+    ((maior_preco - menor_preco) /
+    close) * 100
+
+lateralizacao =
+    faixa_percentual <= limite_lateral
+
+-- =========================================
+-- 6. ROMPIMENTO
+-- =========================================
+
+resistencia =
+    highest(high[1], periodo_niveis)
+
+suporte =
+    lowest(low[1], periodo_niveis)
+
+rompimento_alta =
+    close > resistencia
+
+rompimento_baixa =
+    close < suporte
+
+-- =========================================
+-- 7. VOLATILIDADE E AMPLITUDE
+-- =========================================
+
+amplitude =
+    highest(high[1], periodo_projecao) -
+    lowest(low[1], periodo_projecao)
+
+amplitude_media =
+    amplitude / periodo_projecao
+
+-- =========================================
+-- 8. PONTUACAO DE ALVOS LONGOS
+-- =========================================
+
+pontos_alta =
+    (tendencia_alta and 2 or 0) +
+    (canal_alta and 1 or 0) +
+    (gradiente_alta and 2 or 0) +
+    (aceleracao_alta and 1 or 0) +
+    (rompimento_alta and 2 or 0)
+
+pontos_baixa =
+    (tendencia_baixa and 2 or 0) +
+    (canal_baixa and 1 or 0) +
+    (gradiente_baixa and 2 or 0) +
+    (aceleracao_baixa and 1 or 0) +
+    (rompimento_baixa and 2 or 0)
+
+-- =========================================
+-- 9. RADAR DE CONTINUIDADE
+-- =========================================
+
+alvo_alta =
+    pontos_alta >= seletividade and
+    not lateralizacao
+
+alvo_baixa =
+    pontos_baixa >= seletividade and
+    not lateralizacao
+
+-- =========================================
+-- 10. PROJECAO DE DISTANCIA
+-- =========================================
+
+projecao_alta =
+    close + amplitude_media *
+    periodo_projecao * fator_alvo
+
+projecao_baixa =
+    close - amplitude_media *
+    periodo_projecao * fator_alvo
+
+-- =========================================
+-- 11. ESTADO DO RADAR
+-- =========================================
+
+estado =
+    alvo_alta and 2 or
+    alvo_baixa and -2 or
+    lateralizacao and 0 or
+    pontos_alta > pontos_baixa and 1 or
+    pontos_baixa > pontos_alta and -1 or 0
+
+-- =========================================
+-- 12. PAINEL PRINCIPAL
+-- =========================================
+
+plot(
+    estado,
+    "RADAR LONGO",
+    "#00C853",
+    3
+)
+
+plot(0, "NEUTRO", "#808080", 1)
+
+plot(2, "ALVO LONGO ALTA", "#00C853", 1)
+
+plot(-2, "ALVO LONGO BAIXA", "#FF5252", 1)
+
+-- =========================================
+-- 13. SINAIS HISTORICOS
+-- =========================================
+
+if mostrar_direcao then
+
+    plot_shape(
+        alvo_alta and not alvo_alta[1],
+        "PROJECAO ALTA LONGA",
+        shape_style.triangleup,
+        shape_size.large,
+        "#00C853",
+        shape_location.bottom
+    )
+
+    plot_shape(
+        alvo_baixa and not alvo_baixa[1],
+        "PROJECAO BAIXA LONGA",
+        shape_style.triangledown,
+        shape_size.large,
+        "#FF5252",
+        shape_location.top
+    )
+
+end
+
+-- =========================================
+-- 14. LATERALIZACAO
+-- =========================================
+
+if mostrar_lateral then
+
+    plot_shape(
+        lateralizacao and not lateralizacao[1],
+        "LATERALIZACAO",
+        shape_style.circle,
+        shape_size.small,
+        "#FFD700",
+        shape_location.bottom
+    )
+
+end
+
+-- =========================================
+-- 15. PROJECOES DE ALVOS
+-- =========================================
+
+if mostrar_projecoes then
+
+    plot(
+        alvo_alta and projecao_alta or nil,
+        "ALVO PROJETADO ALTA",
+        "#00C853",
+        2
+    )
+
+    plot(
+        alvo_baixa and projecao_baixa or nil,
+        "ALVO PROJETADO BAIXA",
+        "#FF5252",
+        2
+    )
+
+end
