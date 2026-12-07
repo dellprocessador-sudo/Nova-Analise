@@ -1,0 +1,445 @@
+
+instrument {
+name = "QMS LONGg RANGE INSTITUTIONAL V10",
+short_name = "QMS LONG V10",
+icon = "indicators:MA",
+overlay = false
+}
+
+-- =========================================
+-- 1. CONFIGURACOES
+-- =========================================
+
+input_group {
+"ESTRUTURA DE MERCADO",
+
+periodo_curto = input(8, "Periodo curto", input.integer, 3, 30, 1),  
+
+periodo_medio = input(30, "Periodo medio", input.integer, 10, 80, 1),  
+
+periodo_longo = input(80, "Periodo longo", input.integer, 30, 200, 1),  
+
+periodo_estrutura = input(40, "Estrutura principal", input.integer, 10, 100, 1)
+
+}
+
+input_group {
+"RADAR DE EXPANSAO",
+
+periodo_compressao = input(10, "Periodo de compressao", input.integer, 5, 30, 1),  
+
+fator_compressao = input(0.40, "Sensibilidade compressao", input.double, 0.20, 0.80, 0.05),  
+
+fator_impulso = input(1.40, "Forca do impulso", input.double, 1.10, 3.00, 0.10)
+
+}
+
+input_group {
+"PROJECAO DE ALVOS",
+
+periodo_alvo = input(40, "Periodo de amplitude", input.integer, 10, 100, 1),  
+
+multiplicador_alvo1 = input(0.50, "Alvo 1", input.double, 0.25, 2.00, 0.05),  
+
+multiplicador_alvo2 = input(1.00, "Alvo 2", input.double, 0.50, 3.00, 0.10),  
+
+multiplicador_alvo3 = input(1.50, "Alvo 3", input.double, 0.75, 5.00, 0.10)
+
+}
+
+input_group {
+"CONTROLE",
+
+pontuacao_minima = input(6, "Forca minima", input.integer, 3, 10, 1),  
+
+mostrar_antecipacao = input(true, "Mostrar antecipacao"),  
+
+mostrar_reversao = input(true, "Mostrar reversoes"),  
+
+mostrar_alvos = input(true, "Mostrar potencial dos alvos")
+
+}
+
+-- =========================================
+-- 2. MEDIAS E TENDENCIA
+-- =========================================
+
+ema_curta = ema(close, periodo_curto)
+
+ema_media = ema(close, periodo_medio)
+
+ema_longa = ema(close, periodo_longo)
+
+tendencia_alta =
+ema_curta > ema_media and
+ema_media > ema_longa
+
+tendencia_baixa =
+ema_curta < ema_media and
+ema_media < ema_longa
+
+-- =========================================
+-- 3. GRADIENTE LINEAR
+-- =========================================
+
+gradiente_curto =
+(close - close[periodo_curto]) /
+periodo_curto
+
+gradiente_medio =
+(close - close[periodo_medio]) /
+periodo_medio
+
+gradiente_longo =
+(close - close[periodo_longo]) /
+periodo_longo
+
+aceleracao =
+gradiente_curto - gradiente_curto[1]
+
+gradiente_alta =
+gradiente_curto > 0 and
+gradiente_medio > 0 and
+gradiente_longo > 0
+
+gradiente_baixa =
+gradiente_curto < 0 and
+gradiente_medio < 0 and
+gradiente_longo < 0
+
+aceleracao_alta =
+aceleracao > 0
+
+aceleracao_baixa =
+aceleracao < 0
+
+-- =========================================
+-- 4. ESTRUTURA DE MERCADO
+-- =========================================
+
+topo_atual =
+highest(high[1], periodo_estrutura)
+
+fundo_atual =
+lowest(low[1], periodo_estrutura)
+
+topo_anterior =
+highest(high[periodo_estrutura], periodo_estrutura)
+
+fundo_anterior =
+lowest(low[periodo_estrutura], periodo_estrutura)
+
+estrutura_alta =
+topo_atual > topo_anterior and
+fundo_atual > fundo_anterior
+
+estrutura_baixa =
+topo_atual < topo_anterior and
+fundo_atual < fundo_anterior
+
+-- =========================================
+-- 5. COMPRESSAO E ACUMULACAO
+-- =========================================
+
+faixa_curta =
+highest(high, periodo_compressao) -
+lowest(low, periodo_compressao)
+
+faixa_longa =
+highest(high, periodo_medio) -
+lowest(low, periodo_medio)
+
+compressao =
+faixa_curta < faixa_longa * fator_compressao
+
+preparacao_alta =
+compressao and
+aceleracao_alta and
+gradiente_curto > 0
+
+preparacao_baixa =
+compressao and
+aceleracao_baixa and
+gradiente_curto < 0
+
+-- =========================================
+-- 6. DETECTOR DE IMPULSO
+-- =========================================
+
+amplitude_candle = high - low
+
+amplitude_media =
+(highest(high[1], periodo_medio) -
+lowest(low[1], periodo_medio)) /
+periodo_medio
+
+impulso_alta =
+close > open and
+amplitude_candle > amplitude_media * fator_impulso and
+close > close[1]
+
+impulso_baixa =
+close < open and
+amplitude_candle > amplitude_media * fator_impulso and
+close < close[1]
+
+-- =========================================
+-- 7. ROMPIMENTO E CONTINUIDADE
+-- =========================================
+
+resistencia =
+highest(high[1], periodo_estrutura)
+
+suporte =
+lowest(low[1], periodo_estrutura)
+
+rompimento_alta =
+close > resistencia and
+close[1] <= resistencia[1]
+
+rompimento_baixa =
+close < suporte and
+close[1] >= suporte[1]
+
+continuidade_alta =
+close > ema_curta and
+ema_curta > ema_media and
+gradiente_medio > 0
+
+continuidade_baixa =
+close < ema_curta and
+ema_curta < ema_media and
+gradiente_medio < 0
+
+-- =========================================
+-- 8. DETECTOR DE ESGOTAMENTO
+-- =========================================
+
+esgotamento_alta =
+close < ema_curta and
+gradiente_curto < 0 and
+gradiente_curto[1] > 0
+
+esgotamento_baixa =
+close > ema_curta and
+gradiente_curto > 0 and
+gradiente_curto[1] < 0
+
+-- =========================================
+-- 9. PONTUACAO INTELIGENTE
+-- =========================================
+
+pontos_alta =
+(tendencia_alta and 2 or 0) +
+(estrutura_alta and 2 or 0) +
+(gradiente_alta and 2 or 0) +
+(aceleracao_alta and 1 or 0) +
+(impulso_alta and 1 or 0) +
+(rompimento_alta and 2 or 0) +
+(continuidade_alta and 1 or 0)
+
+pontos_baixa =
+(tendencia_baixa and 2 or 0) +
+(estrutura_baixa and 2 or 0) +
+(gradiente_baixa and 2 or 0) +
+(aceleracao_baixa and 1 or 0) +
+(impulso_baixa and 1 or 0) +
+(rompimento_baixa and 2 or 0) +
+(continuidade_baixa and 1 or 0)
+
+-- =========================================
+-- 10. ANTECIPACAO DE MOVIMENTOS
+-- =========================================
+
+antecipacao_alta =
+preparacao_alta and
+pontos_alta >= 3 and
+pontos_alta > pontos_baixa
+
+antecipacao_baixa =
+preparacao_baixa and
+pontos_baixa >= 3 and
+pontos_baixa > pontos_alta
+
+-- =========================================
+-- 11. RADAR DE GRANDES MOVIMENTOS
+-- =========================================
+
+grande_alta =
+pontos_alta >= pontuacao_minima and
+gradiente_alta and
+pontos_alta > pontos_baixa
+
+grande_baixa =
+pontos_baixa >= pontuacao_minima and
+gradiente_baixa and
+pontos_baixa > pontos_alta
+
+-- =========================================
+-- 12. REVERSAO
+-- =========================================
+
+reversao_alta =
+esgotamento_alta and
+pontos_baixa >= 3
+
+reversao_baixa =
+esgotamento_baixa and
+pontos_alta >= 3
+
+-- =========================================
+-- 13. PROJECAO DE ALVOS
+-- =========================================
+
+amplitude_base =
+highest(high[1], periodo_alvo) -
+lowest(low[1], periodo_alvo)
+
+alvo_alta_1 =
+amplitude_base * multiplicador_alvo1
+
+alvo_alta_2 =
+amplitude_base * multiplicador_alvo2
+
+alvo_alta_3 =
+amplitude_base * multiplicador_alvo3
+
+alvo_baixa_1 =
+amplitude_base * multiplicador_alvo1
+
+alvo_baixa_2 =
+amplitude_base * multiplicador_alvo2
+
+alvo_baixa_3 =
+amplitude_base * multiplicador_alvo3
+
+-- =========================================
+-- 14. POTENCIAL DOS ALVOS
+-- =========================================
+
+potencial_alta =
+grande_alta and 3 or
+pontos_alta >= 7 and 2 or
+pontos_alta >= pontuacao_minima and 1 or 0
+
+potencial_baixa =
+grande_baixa and -3 or
+pontos_baixa >= 7 and -2 or
+pontos_baixa >= pontuacao_minima and -1 or 0
+
+estado =
+potencial_alta > 0 and potencial_alta or
+potencial_baixa < 0 and potencial_baixa or 0
+
+-- =========================================
+-- 15. PAINEL PRINCIPAL
+-- =========================================
+
+plot(
+estado,
+"QMS LONG RANGE",
+"#00C853",
+3
+)
+
+plot(0, "NEUTRO", "#808080", 1)
+
+plot(3, "GRANDE ALTA", "#00C853", 1)
+
+plot(-3, "GRANDE BAIXA", "#FF5252", 1)
+
+-- =========================================
+-- 16. ANTECIPACAO
+-- =========================================
+
+if mostrar_antecipacao then
+
+plot_shape(  
+    antecipacao_alta and not antecipacao_alta[1],  
+    "PREPARACAO ALTA",  
+    shape_style.triangleup,  
+    shape_size.small,  
+    "#00BFFF",  
+    shape_location.bottom  
+)  
+
+plot_shape(  
+    antecipacao_baixa and not antecipacao_baixa[1],  
+    "PREPARACAO BAIXA",  
+    shape_style.triangledown,  
+    shape_size.small,  
+    "#A020F0",  
+    shape_location.top  
+)
+
+end
+
+-- =========================================
+-- 17. GRANDES MOVIMENTOS
+-- =========================================
+
+plot_shape(
+grande_alta and not grande_alta[1],
+"GRANDE ALTA",
+shape_style.triangleup,
+shape_size.large,
+"#00C853",
+shape_location.bottom
+)
+
+plot_shape(
+grande_baixa and not grande_baixa[1],
+"GRANDE BAIXA",
+shape_style.triangledown,
+shape_size.large,
+"#FF5252",
+shape_location.top
+)
+
+-- =========================================
+-- 18. REVERSOES
+-- =========================================
+
+if mostrar_reversao then
+
+plot_shape(  
+    reversao_alta,  
+    "POSSIVEL REVERSAO ALTA",  
+    shape_style.circle,  
+    shape_size.small,  
+    "#00BFFF",  
+    shape_location.bottom  
+)  
+
+plot_shape(  
+    reversao_baixa,  
+    "POSSIVEL REVERSAO BAIXA",  
+    shape_style.circle,  
+    shape_size.small,  
+    "#FFD700",  
+    shape_location.top  
+)
+
+end
+
+-- =========================================
+-- 19. POTENCIAL DE ALVOS
+-- =========================================
+
+if mostrar_alvos then
+
+plot(  
+    potencial_alta,  
+    "POTENCIAL ALTA",  
+    "#00C853",  
+    2  
+)  
+
+plot(  
+    potencial_baixa,  
+    "POTENCIAL BAIXA",  
+    "#FF5252",  
+    2  
+)
+
+end
