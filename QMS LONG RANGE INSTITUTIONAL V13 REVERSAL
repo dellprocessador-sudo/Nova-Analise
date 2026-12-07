@@ -1,0 +1,317 @@
+
+instrument {
+    name = "QMS LONG RANGE INSTITUTIONAL V13 REVERSAL",
+    short_name = "QMS REVERSAL V13",
+    icon = "indicators:MA",
+    overlay = false
+}
+
+-- =========================================
+-- 1. CONFIGURACOES
+-- =========================================
+
+input_group {
+    "ESTRUTURA DE MERCADO",
+
+    periodo_curto = input(8, "Gradiente curto", input.integer, 3, 30, 1),
+
+    periodo_medio = input(30, "Gradiente medio", input.integer, 10, 80, 1),
+
+    periodo_estrutura = input(30, "Faixa de mercado", input.integer, 10, 100, 1)
+}
+
+input_group {
+    "DETECCAO DE REVERSAO",
+
+    sensibilidade = input(3, "Sensibilidade dos pivôs", input.integer, 2, 6, 1),
+
+    rejeicao_minima = input(0.15, "Rejeicao minima", input.double, 0.05, 0.60, 0.05),
+
+    proximidade = input(0.25, "Proximidade do extremo", input.double, 0.10, 0.50, 0.05)
+}
+
+input_group {
+    "SINALIZACAO",
+
+    mostrar_antecipacao = input(true, "Reversao antecipada"),
+
+    mostrar_confirmacao = input(true, "Reversao confirmada"),
+
+    mostrar_gradiente = input(true, "Mostrar gradiente"),
+
+    mostrar_estado = input(true, "Mostrar estado do mercado")
+}
+
+-- =========================================
+-- 2. GRADIENTE LINEAR
+-- =========================================
+
+gradiente_curto =
+    (close - close[periodo_curto]) /
+    periodo_curto
+
+gradiente_medio =
+    (close - close[periodo_medio]) /
+    periodo_medio
+
+mudanca_gradiente =
+    gradiente_curto - gradiente_curto[1]
+
+gradiente_subindo =
+    gradiente_curto > gradiente_curto[1]
+
+gradiente_caindo =
+    gradiente_curto < gradiente_curto[1]
+
+-- =========================================
+-- 3. FAIXA DE OSCILACAO
+-- =========================================
+
+topo_estrutura =
+    highest(high[1], periodo_estrutura)
+
+fundo_estrutura =
+    lowest(low[1], periodo_estrutura)
+
+amplitude_estrutura =
+    topo_estrutura - fundo_estrutura
+
+posicao_preco =
+    amplitude_estrutura > 0 and
+    (close - fundo_estrutura) /
+    amplitude_estrutura or 0.5
+
+regiao_superior =
+    posicao_preco >= 1 - proximidade
+
+regiao_inferior =
+    posicao_preco <= proximidade
+
+-- =========================================
+-- 4. IDENTIFICACAO DE PIVOS
+-- =========================================
+
+-- Sensibilidade define quantas barras
+-- sao usadas para identificar extremos.
+
+topo_local =
+    high[1] >= highest(high[2], sensibilidade) and
+    high[1] > high
+
+fundo_local =
+    low[1] <= lowest(low[2], sensibilidade) and
+    low[1] < low
+
+-- =========================================
+-- 5. REJEICAO DO TOPO E FUNDO
+-- =========================================
+
+amplitude_anterior =
+    high[1] - low[1]
+
+corpo_anterior =
+    abs(close[1] - open[1])
+
+pavio_superior =
+    high[1] - max(open[1], close[1])
+
+pavio_inferior =
+    min(open[1], close[1]) - low[1]
+
+rejeicao_topo =
+    amplitude_anterior > 0 and
+    pavio_superior / amplitude_anterior >= rejeicao_minima
+
+rejeicao_fundo =
+    amplitude_anterior > 0 and
+    pavio_inferior / amplitude_anterior >= rejeicao_minima
+
+-- =========================================
+-- 6. REVERSAO ANTECIPADA
+-- =========================================
+
+antecipacao_put =
+    topo_local and
+    (
+        close < close[1] or
+        rejeicao_topo
+    )
+
+antecipacao_call =
+    fundo_local and
+    (
+        close > close[1] or
+        rejeicao_fundo
+    )
+
+-- =========================================
+-- 7. REVERSAO CONFIRMADA
+-- =========================================
+
+confirmacao_put =
+    topo_local and
+    close < low[1]
+
+confirmacao_call =
+    fundo_local and
+    close > high[1]
+
+-- =========================================
+-- 8. GRADIENTE DE REVERSAO
+-- =========================================
+
+virada_put =
+    gradiente_caindo and
+    gradiente_curto < 0
+
+virada_call =
+    gradiente_subindo and
+    gradiente_curto > 0
+
+-- =========================================
+-- 9. FORCA DA REVERSAO
+-- =========================================
+
+forca_put =
+    (topo_local and 2 or 0) +
+    (rejeicao_topo and 1 or 0) +
+    (virada_put and 1 or 0) +
+    (regiao_superior and 1 or 0)
+
+forca_call =
+    (fundo_local and 2 or 0) +
+    (rejeicao_fundo and 1 or 0) +
+    (virada_call and 1 or 0) +
+    (regiao_inferior and 1 or 0)
+
+-- =========================================
+-- 10. ESTADO DO MERCADO
+-- =========================================
+
+mercado_oscilando =
+    abs(gradiente_medio) <
+    abs(gradiente_curto) * 0.50
+
+estado =
+    confirmacao_call and 2 or
+    confirmacao_put and -2 or
+    antecipacao_call and 1 or
+    antecipacao_put and -1 or 0
+
+-- =========================================
+-- 11. PAINEL DE REVERSAO
+-- =========================================
+
+plot(
+    estado,
+    "QMS REVERSAO",
+    "#00BFFF",
+    3
+)
+
+plot(0, "NEUTRO", "#808080", 1)
+
+-- =========================================
+-- 12. ANTECIPACAO PUT
+-- =========================================
+
+if mostrar_antecipacao then
+
+    plot_shape(
+        antecipacao_put and not antecipacao_put[1],
+        "POSSIVEL TOPO PUT",
+        shape_style.triangledown,
+        shape_size.small,
+        "#A020F0",
+        shape_location.top
+    )
+
+end
+
+-- =========================================
+-- 13. ANTECIPACAO CALL
+-- =========================================
+
+if mostrar_antecipacao then
+
+    plot_shape(
+        antecipacao_call and not antecipacao_call[1],
+        "POSSIVEL FUNDO CALL",
+        shape_style.triangleup,
+        shape_size.small,
+        "#2196FF",
+        shape_location.bottom
+    )
+
+end
+
+-- =========================================
+-- 14. CONFIRMACAO PUT
+-- =========================================
+
+if mostrar_confirmacao then
+
+    plot_shape(
+        confirmacao_put and not confirmacao_put[1],
+        "TOPO CONFIRMADO PUT",
+        shape_style.triangledown,
+        shape_size.large,
+        "#A020F0",
+        shape_location.top
+    )
+
+end
+
+-- =========================================
+-- 15. CONFIRMACAO CALL
+-- =========================================
+
+if mostrar_confirmacao then
+
+    plot_shape(
+        confirmacao_call and not confirmacao_call[1],
+        "FUNDO CONFIRMADO CALL",
+        shape_style.triangleup,
+        shape_size.large,
+        "#2196FF",
+        shape_location.bottom
+    )
+
+end
+
+-- =========================================
+-- 16. GRADIENTE
+-- =========================================
+
+if mostrar_gradiente then
+
+    plot(
+        gradiente_curto,
+        "GRADIENTE LINEAR",
+        "#FFD700",
+        1
+    )
+
+    plot(
+        gradiente_medio,
+        "GRADIENTE MEDIO",
+        "#00BFA5",
+        1
+    )
+
+end
+
+-- =========================================
+-- 17. ESTADO DA OSCILACAO
+-- =========================================
+
+if mostrar_estado then
+
+    plot(
+        mercado_oscilando and 0.5 or 0,
+        "MERCADO OSCILANDO",
+        "#FFD700",
+        2
+    )
+
+end
