@@ -1,0 +1,65 @@
+
+instrument {
+    name = "QMS SHORT SUPPORT RESISTANCE V2",
+    short_name = "QMS SHORT S/R V2",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- =========================================
+-- CONFIGURACAO
+-- =========================================
+
+input_group {
+    "SUPORTE E RESISTENCIA CURTOS",
+
+    periodo = input(8, "Periodo dos niveis", input.integer, 3, 30, 1)
+}
+
+input_group {
+    "VISUAL",
+
+    mostrar_resistencia = input(true, "Mostrar resistencia curta"),
+
+    mostrar_suporte = input(true, "Mostrar suporte curto")
+}
+
+-- =========================================
+-- CALCULO DOS NIVEIS
+-- =========================================
+
+resistencia_curta =
+    highest(high[1], periodo)
+
+suporte_curto =
+    lowest(low[1], periodo)
+
+-- =========================================
+-- RESISTENCIA CURTA
+-- =========================================
+
+if mostrar_resistencia then
+
+    plot(
+        resistencia_curta,
+        "RESISTENCIA CURTA",
+        "#FF8C00",
+        2
+    )
+
+end
+
+-- =========================================
+-- SUPORTE CURTO
+-- =========================================
+
+if mostrar_suporte then
+
+    plot(
+        suporte_curto,
+        "SUPORTE CURTO",
+        "#00BFFF",
+        2
+    )
+
+end
