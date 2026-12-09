@@ -1,0 +1,366 @@
+
+instrument {
+    name = "QMS INSTITUTIONAL REVERSAL GRID V14",
+    short_name = "QMS REVERSAL GRID V14",
+    icon = "indicators:MA",
+    overlay = true
+}
+
+-- =========================================
+-- 1. CONFIGURACOES
+-- =========================================
+
+input_group {
+    "ESTRUTURA DE MERCADO",
+
+    periodo_curto = input(8, "Gradiente curto", input.integer, 3, 30, 1),
+    periodo_medio = input(30, "Gradiente medio", input.integer, 10, 80, 1),
+    periodo_estrutura = input(30, "Faixa de mercado", input.integer, 10, 100, 1)
+}
+
+input_group {
+    "DETECCAO DE TOPOS E FUNDOS",
+
+    sensibilidade = input(3, "Sensibilidade dos pivos", input.integer, 2, 6, 1),
+    rejeicao_minima = input(0.15, "Rejeicao minima", input.double, 0.05, 0.60, 0.05),
+    proximidade = input(0.25, "Proximidade dos extremos", input.double, 0.10, 0.50, 0.05)
+}
+
+input_group {
+    "CANAL E QUADRICULADO",
+
+    periodo_canal = input(8, "Periodo do canal", input.integer, 3, 30, 1),
+    periodo_niveis = input(20, "Periodo horizontal", input.integer, 5, 60, 1),
+    periodo_lateral = input(5, "Periodo de estabilidade", input.integer, 2, 15, 1),
+    limite_lateral = input(65, "Limite lateral %", input.integer, 30, 90, 1),
+    divisao_vertical = input(4, "Divisoes do canal", input.integer, 2, 8, 1)
+}
+
+input_group {
+    "VISUAL",
+
+    mostrar_canal = input(true, "Mostrar canal"),
+    mostrar_niveis = input(true, "Mostrar suporte e resistencia"),
+    mostrar_centro = input(true, "Mostrar centro"),
+    mostrar_grade = input(true, "Mostrar quadriculado"),
+    pintar_candles = input(true, "Colorir candles"),
+    destacar_extremos = input(true, "Destacar regioes de topo e fundo")
+}
+
+-- =========================================
+-- 2. GRADIENTE LINEAR
+-- =========================================
+
+gradiente_curto =
+    (close - close[periodo_curto]) / periodo_curto
+
+gradiente_medio =
+    (close - close[periodo_medio]) / periodo_medio
+
+gradiente_subindo =
+    gradiente_curto > gradiente_curto[1]
+
+gradiente_caindo =
+    gradiente_curto < gradiente_curto[1]
+
+virada_alta =
+    gradiente_subindo and gradiente_curto > 0
+
+virada_baixa =
+    gradiente_caindo and gradiente_curto < 0
+
+-- =========================================
+-- 3. CANAL PRINCIPAL
+-- =========================================
+
+canal_topo = highest(high, periodo_canal)
+canal_fundo = lowest(low, periodo_canal)
+
+amplitude_canal = canal_topo - canal_fundo
+
+canal_centro =
+    (canal_topo + canal_fundo) / 2
+
+-- =========================================
+-- 4. FAIXA DE ESTRUTURA
+-- =========================================
+
+topo_estrutura =
+    highest(high[1], periodo_estrutura)
+
+fundo_estrutura =
+    lowest(low[1], periodo_estrutura)
+
+amplitude_estrutura =
+    topo_estrutura - fundo_estrutura
+
+posicao_preco =
+    amplitude_estrutura > 0 and
+    (close - fundo_estrutura) / amplitude_estrutura or 0.5
+
+regiao_superior =
+    posicao_preco >= 1 - proximidade
+
+regiao_inferior =
+    posicao_preco <= proximidade
+
+-- =========================================
+-- 5. LATERALIZACAO
+-- =========================================
+
+amplitude_anterior =
+    highest(high[1], periodo_lateral) -
+    lowest(low[1], periodo_lateral)
+
+movimento =
+    abs(close - close[periodo_lateral])
+
+mercado_lateral =
+    amplitude_anterior > 0 and
+    movimento < amplitude_anterior * (limite_lateral / 100)
+
+-- =========================================
+-- 6. IDENTIFICACAO DE PIVOS
+-- =========================================
+
+topo_local =
+    high[1] >= highest(high[2], sensibilidade) and
+    high[1] > high
+
+fundo_local =
+    low[1] <= lowest(low[2], sensibilidade) and
+    low[1] < low
+
+-- =========================================
+-- 7. REJEICAO DOS EXTREMOS
+-- =========================================
+
+amplitude_anterior_candle =
+    high[1] - low[1]
+
+pavio_superior =
+    high[1] - max(open[1], close[1])
+
+pavio_inferior =
+    min(open[1], close[1]) - low[1]
+
+rejeicao_topo =
+    amplitude_anterior_candle > 0 and
+    pavio_superior / amplitude_anterior_candle >= rejeicao_minima
+
+rejeicao_fundo =
+    amplitude_anterior_candle > 0 and
+    pavio_inferior / amplitude_anterior_candle >= rejeicao_minima
+
+-- =========================================
+-- 8. FORMACAO DA ESTRUTURA
+-- =========================================
+
+estrutura_topo =
+    topo_local and
+    (rejeicao_topo or regiao_superior)
+
+estrutura_fundo =
+    fundo_local and
+    (rejeicao_fundo or regiao_inferior)
+
+-- =========================================
+-- 9. CORES DOS CANDLES
+-- =========================================
+
+cor_candle = "#A0A0A0"
+
+-- Cinza: mercado lateral
+-- Azul: movimento de alta
+-- Laranja: movimento de baixa
+-- Amarelo: regiao de extremo
+
+if mercado_lateral then
+    cor_candle = "#808080"
+else
+    if gradiente_subindo then
+        cor_candle = "#00BFFF"
+    end
+
+    if gradiente_caindo then
+        cor_candle = "#FF8C00"
+    end
+end
+
+if destacar_extremos then
+
+    if estrutura_topo then
+        cor_candle = "#FFB300"
+    end
+
+    if estrutura_fundo then
+        cor_candle = "#FFF176"
+    end
+
+end
+
+-- =========================================
+-- 10. PINTURA DOS CANDLES
+-- =========================================
+
+if pintar_candles then
+
+    plot_candle(
+        open,
+        high,
+        low,
+        close,
+        "CANDLES QMS",
+        cor_candle
+    )
+
+end
+
+-- =========================================
+-- 11. CANAL SUPERIOR E INFERIOR
+-- =========================================
+
+if mostrar_canal then
+
+    plot(
+        canal_topo,
+        "CANAL SUPERIOR",
+        "#00BFFF",
+        2
+    )
+
+    plot(
+        canal_fundo,
+        "CANAL INFERIOR",
+        "#FF8C00",
+        2
+    )
+
+end
+
+-- =========================================
+-- 12. CENTRO DO CANAL
+-- =========================================
+
+if mostrar_centro then
+
+    plot(
+        canal_centro,
+        "CENTRO DO CANAL",
+        "#FFD700",
+        2
+    )
+
+end
+
+-- =========================================
+-- 13. SUPORTE E RESISTENCIA
+-- =========================================
+
+resistencia =
+    highest(high[1], periodo_niveis)
+
+suporte =
+    lowest(low[1], periodo_niveis)
+
+if mostrar_niveis then
+
+    plot(
+        resistencia,
+        "RESISTENCIA",
+        "#2196FF",
+        2
+    )
+
+    plot(
+        suporte,
+        "SUPORTE",
+        "#A020F0",
+        2
+    )
+
+end
+
+-- =========================================
+-- 14. QUADRICULADO
+-- =========================================
+
+divisao =
+    amplitude_canal / divisao_vertical
+
+if mostrar_grade and mercado_lateral and amplitude_canal > 0 then
+
+    plot(
+        canal_fundo + divisao,
+        "GRADE 1",
+        "#78909C",
+        1
+    )
+
+    if divisao_vertical >= 3 then
+
+        plot(
+            canal_fundo + divisao * 2,
+            "GRADE 2",
+            "#78909C",
+            1
+        )
+
+    end
+
+    if divisao_vertical >= 4 then
+
+        plot(
+            canal_fundo + divisao * 3,
+            "GRADE 3",
+            "#78909C",
+            1
+        )
+
+    end
+
+    if divisao_vertical >= 5 then
+
+        plot(
+            canal_fundo + divisao * 4,
+            "GRADE 4",
+            "#78909C",
+            1
+        )
+
+    end
+
+    if divisao_vertical >= 6 then
+
+        plot(
+            canal_fundo + divisao * 5,
+            "GRADE 5",
+            "#78909C",
+            1
+        )
+
+    end
+
+    if divisao_vertical >= 7 then
+
+        plot(
+            canal_fundo + divisao * 6,
+            "GRADE 6",
+            "#78909C",
+            1
+        )
+
+    end
+
+    if divisao_vertical >= 8 then
+
+        plot(
+            canal_fundo + divisao * 7,
+            "GRADE 7",
+            "#78909C",
+            1
+        )
+
+    end
+
+end
